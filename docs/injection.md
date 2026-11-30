@@ -56,3 +56,5 @@ C'est un défi de taille (environ 200 à 300 lignes de code C bas niveau). L'éq
 3. **Alternative** : Utiliser la technique du "Process Doppelgänging" (qui utilise les transactions NTFS), plus moderne mais tout aussi complexe.
 
 **Note pour le jury** : L'équipe est consciente que l'injection par `CreateRemoteThread` est détectable. Le choix du Process Hollowing pour la version finale démontre une volonté d'atteindre un niveau de furtivité réaliste, proche de celui des menaces avancées.
+
+**Actuel** : `CreateRemoteThread`+`LoadLibraryA`, `svchost` copié, etc. ; `whiterose` minimal non bypass ; `SVC_PERSIST_MIN` réduit persistance, **pas injection**. Voir [`CONTEXT.md`](CONTEXT.md).

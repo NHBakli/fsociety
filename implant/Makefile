@@ -15,9 +15,11 @@
 #     implant/src/modules/fivenine/fivenine.c \
 #     implant/src/modules/config/config.c \
 #     implant/src/modules/injection/injection.c \
+#     implant/src/modules/whiterose/whiterose.c \
 #     -Iimplant/include -Iimplant/src \
 #     -Iimplant/src/modules/fivenine -Iimplant/src/modules/keylog \
 #     -Iimplant/src/modules/config -Iimplant/src/modules/injection \
+#     -Iimplant/src/modules/whiterose \
 #     -lws2_32 -ladvapi32 -luser32 -lshell32 -lntdll
 #   python3 encrypt.py            # fsociety.dll -> fsociety.enc (XOR 0x5A)
 #

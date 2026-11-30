@@ -149,3 +149,7 @@ Le test « redémarrage du C2 » est aussi automatisable sans VM :
 `python3 scripts/c2_restart_test.py` (agent simulé reproduisant la boucle de
 l'implant — validé 9/9).
 
+## Variante `SVC_PERSIST_MIN` (faible bruit, expérimental)
+
+`SVC_PERSIST` non modifié. `SVC_PERSIST_MIN` réduit bruit : admin/SYSTEM déjà présent (pas `runas`, pas `svc_status.txt`, pas `svchost.exe` copié pour cette commande, pas `schtasks`, pas `PERSIST`, pas backup, pas `RESTART`, pas `AUTO_START` change, pas `StartService`, pas `config.dat`, pas C2 registre), service svchost stopped + déjà `AUTO_START` + `ServiceDll`, **1 écriture `ServiceDll`**, `ServiceMain`, original en mémoire session. `SVC_UNPERSIST_MIN` restaure `ServiceDll`+type si mémoire, sinon snapshot/manuel. `TASK <id> SVC_PERSIST_MIN` / `TASK <id> SVC_UNPERSIST_MIN`. `fsociety.exe` loader crée encore `WebCache\svchost.*` + injection. **ServiceDll + `AUTO_START` observables ; `Trojan:Win32/Bearfoos.A!ml` possible ; no detection non garanti ; Defender ON.**
+

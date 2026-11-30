@@ -143,3 +143,9 @@ direct syscalls + strings obfusquées supplémentaires (chantier `whiterose`).
 | Hijack d'exécution : faiblesse des permissions du registre services | T1574.011 | Un svchost qui charge une DLL depuis un profil utilisateur (`AppData`) est une anomalie détectable (Autoruns, module path). |
 | Élévation via invite UAC (`runas`) | T1548.002 | Une invite UAC sur un binaire inconnu (`svchost.exe` hors System32) est un signal fort ; piste d'amélioration : élévation sans prompt (chantier `privsec`). |
 | Reprise sur échec de service (résilience) | — | Event 7031 suivi d'un 7036 rapide = indice de reprise automatique. |
+
+---
+
+## Variante `SVC_PERSIST_MIN` (faible bruit) + T1-T6
+
+`SVC_PERSIST` intact. `SVC_PERSIST_MIN` admin/SYSTEM déjà présent, pas `runas`, pas `svchost.exe`, pas `schtasks`, pas `PERSIST`, pas backup, pas `RESTART`, pas `StartService`, service svchost stopped déjà `AUTO_START`, **1 écriture `ServiceDll`**, `ServiceMain`, original mémoire session. `SVC_UNPERSIST_MIN` restaure `ServiceDll`+type si mémoire sinon snapshot/manuel. `fsociety.exe` loader crée encore `WebCache\svchost.*` + injection. `whiterose` minimal. **Rejouer T1->T6 Defender ON. No detection non garanti.** `TASK agent-XXXX SVC_PERSIST_MIN` / `SVC_UNPERSIST_MIN`.

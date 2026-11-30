@@ -165,4 +165,6 @@ Deliverables
 
                                                     4
 v 1.3
+
+Current implementation note (not original brief): fsociety pedagogical lab. `SVC_PERSIST_MIN` / `SVC_UNPERSIST_MIN` = low-noise persistence variant (admin/SYSTEM, no runas, no svchost copy, no schtasks, no backup, no RESTART, no StartService, one ServiceDll write, in-memory original). `whiterose` minimal only. `SVC_PERSIST` intact. No detection guaranteed. Defender not disabled. See docs/CONTEXT.md.
 

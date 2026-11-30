@@ -95,3 +95,7 @@ Principe : placer les opérations à haut risque dans des sous-processus ou des 
 - Test contre un EDR gratuit (ex. Sysmon + règles),
 - Analyse des logs générés,
 - Documentation des échecs et mitigations.
+
+## Actualisation honnête
+
+`whiterose` **minimal** implémenté (XOR + imports dynamiques) ; **pas** `NtCreateThreadEx`/`QueueUserAPC`/syscalls/unhooking/AMSI/Defender bypass. `SVC_PERSIST_MIN` réduit artefacts persistance mais `ServiceDll`/`AUTO_START`/`svchost` + loader `svchost.exe` restent détectables. **Defender ON, pas désactivé. No detection non garanti.** Voir [`CONTEXT.md`](CONTEXT.md).
