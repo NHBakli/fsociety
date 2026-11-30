@@ -18,14 +18,14 @@ L'implant est lancé (via la tâche planifiée `fivenine`). Au démarrage, il v�
 2. **Ouverture du processus** : `OpenProcess` avec les droits `PROCESS_ALL_ACCESS`.
 3. **Allocation mémoire distante** : `VirtualAllocEx` pour réserver de l'espace dans le processus cible.
 4. **Écriture** : `WriteProcessMemory` pour écrire le chemin de l'exécutable dans la mémoire du processus cible.
-5. **Création du thread distant** : `CreateRemoteThread` qui exécute `WinExec` (une fonction de `kernel32.dll` déjà chargée dans le processus cible) avec le chemin de l'implant.
+5. **Création du thread distant** : `CreateRemoteThread` qui exécute `LoadLibraryA` (une fonction de `kernel32.dll` déjà chargée dans le processus cible) avec le chemin de la DLL de l'implant.
 6. **Fermeture** : L'implant originel se termine (`return 0`).
 
 ### 2.3. Avantages et Limites
 - **Avantages** : L'exécution est masquée sous le nom d'un processus légitime. Facile à implémenter.
 - **Limites** : 
   - Le processus injecté (l'implant) tourne toujours avec son propre code. Il est donc possible de voir deux processus (le parent et l'enfant) avec des connexions réseau similaires.
-  - Cette méthode est **hautement détectée** par les EDR modernes (signature de `CreateRemoteThread` + `WinExec`).
+  - Cette méthode est **hautement détectée** par les EDR modernes (signature de `CreateRemoteThread` + `LoadLibraryA`).
 
 ---
 

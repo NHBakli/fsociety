@@ -90,3 +90,62 @@ Après l'essai, supprimer l'entrée de démarrage créée pour le test, supprime
 l'exécutable témoin et son fichier journal, puis vérifier dans Autoruns que
 l'entrée a disparu. Restaurer le snapshot propre pour retrouver l'état initial
 de la VM. Noter dans la fiche de résultats que le nettoyage a été vérifié.
+
+---
+
+# Persistance de l'implant — hijack d'un service existant
+
+Complément de l'étude ci-dessus : la persistance de **l'implant réel** ne crée
+aucune nouvelle entrée de démarrage. Elle détourne un service Windows **déjà
+présent** pour y loger la DLL (`modules/fivenine/fivenine.c`,
+`fivenine_svc_install/uninstall`).
+
+## Principe (ServiceDll hijack)
+
+1. **Choix d'une victime** : énumération via `EnumServicesStatusExA` des
+   services `svchost.exe` **arrêtés**, non désactivés, hors liste noire
+   (services critiques/sécurité/antivirus), et possédant une valeur
+   `Parameters\ServiceDll` dans le registre.
+2. **Détournement** : la valeur `ServiceDll` du service est remplacée par
+   `%LOCALAPPDATA%\Microsoft\Windows\WebCache\svchost.dll` (l'implant), et le
+   type de démarrage passe en `AUTO_START`. Une action de reprise
+   `RESTART/5000` (`ChangeServiceConfig2A`) est ajoutée.
+3. **Résultat** : au boot (et au démarrage du service), `svchost.exe` charge
+   la DLL dans un processus légitime, **en SYSTEM**, sans aucun nouveau
+   processus. La DLL exporte `ServiceMain` (déclaration du service RUNNING +
+   attente d'arrêt) pour que le SCM accepte le service : l'implant vit ainsi
+   dans svchost, et le beacon est actif **avant l'ouverture de session**.
+
+## Sauvegarde et restauration
+
+- Avant modification, l'état d'origine (`ServiceDll` + type de valeur +
+  `START_TYPE`) est sauvegardé dans une clé de registre discrète mimant le
+  pattern `HKLM\SOFTWARE\Microsoft\EdgeUpdate\Clients\{GUID}`.
+- `SVC_UNPERSIST` arrête le service, restaure `ServiceDll` et `START_TYPE`,
+  remet les actions d'échec à `SC_ACTION_NONE`, puis supprime la sauvegarde.
+
+## Contexte SYSTEM et configuration C2
+
+svchost tourne en SYSTEM : `%APPDATA%` n'est pas celui de l'utilisateur.
+`config.dat` est donc **aussi** écrit à côté de la DLL (WebCache) et l'implant
+le lit en priorité (`config_load_path`), puis retombe sur `%APPDATA%`, puis
+sur l'adresse codée du lab. Sans cela, l'implant en SYSTEM perdrait le C2.
+
+## Commandes opérateur
+
+| Commande | Effet |
+|---|---|
+| `SVC_PERSIST` | Hijack du service, démarrage, sauvegarde de l'état d'origine. |
+| `SVC_UNPERSIST` | Restauration complète du service. |
+| `PERSIST` / `UNPERSIST` | Ancien mode tâche planifiée (conservé, logon utilisateur). |
+
+## Protocole de test complet
+
+Voir [`lab/persistence-demo/SERVICE_TEST_PROTOCOL.md`](../lab/persistence-demo/SERVICE_TEST_PROTOCOL.md) :
+installation (T1), redémarrage du C2 (T2), arrêt brutal du processus hôte
+(T3), reboot de la victime (T4), nettoyage (T5), point antivirus (T6).
+
+Le test « redémarrage du C2 » est aussi automatisable sans VM :
+`python3 scripts/c2_restart_test.py` (agent simulé reproduisant la boucle de
+l'implant — validé 9/9).
+

@@ -12,10 +12,7 @@ void get_config_path(char *path, size_t max_len) {
     }
 }
 
-int config_load(char *ip_out, int *port_out) {
-    char path[MAX_PATH];
-    get_config_path(path, sizeof(path));
-
+static int config_load_at(const char *path, char *ip_out, int *port_out) {
     FILE *f = fopen(path, "r");
     if (!f) return -1;
 
@@ -25,6 +22,12 @@ int config_load(char *ip_out, int *port_out) {
     }
     fclose(f);
     return 0;
+}
+
+int config_load(char *ip_out, int *port_out) {
+    char path[MAX_PATH];
+    get_config_path(path, sizeof(path));
+    return config_load_at(path, ip_out, port_out);
 }
 
 int config_remove(void) {
@@ -40,6 +43,24 @@ int config_remove(void) {
 int config_save(const char *ip, int port) {
     char path[MAX_PATH];
     get_config_path(path, sizeof(path));
+
+    FILE *f = fopen(path, "w");
+    if (!f) return -1;
+
+    fprintf(f, "%s %d\n", ip, port);
+    fclose(f);
+    return 0;
+}
+
+int config_load_path(const char *dir, char *ip_out, int *port_out) {
+    char path[MAX_PATH];
+    snprintf(path, sizeof(path), "%s\\config.dat", dir);
+    return config_load_at(path, ip_out, port_out);
+}
+
+int config_save_path(const char *dir, const char *ip, int port) {
+    char path[MAX_PATH];
+    snprintf(path, sizeof(path), "%s\\config.dat", dir);
 
     FILE *f = fopen(path, "w");
     if (!f) return -1;
