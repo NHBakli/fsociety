@@ -30,6 +30,7 @@ actuel.
 | `implant/` | Programme agent expérimental et module de démonstration. |
 | `loader/` | Ébauche d'un composant distinct ; son développement est en cours. |
 | `common/` | Code partagé, dont la transformation XOR et ses tests. |
+| `scripts/` | Lanceur PowerShell des tests natifs Windows. |
 | `lab/` | Description de l'environnement de laboratoire. |
 | `docs/` | Explications et notes du projet. |
 
@@ -48,6 +49,42 @@ gcc -std=c11 -Wall -Wextra -Wpedantic -Werror \
 Le résultat attendu est `All XOR tests passed`. La note
 [Transformation XOR](docs/xor.md) explique le code et pourquoi le XOR seul
 n'est pas un chiffrement adapté à la protection de communications.
+
+## Tests natifs dans une VM Windows
+
+Le [guide de tests et l'état du ticket #11](docs/testing-windows.md) fournit le point
+d'entrée : préparation de la VM, lancement, lecture des rapports et critères
+encore non couverts.
+
+La suite en C de `common/tests/test_xor.c` appelle directement la fonction
+existante de `common/src/xor.c`. Les contrôles restent actifs même si
+`NDEBUG` est défini. Aucun environnement JavaScript ni simulateur n'est
+nécessaire.
+
+Dans la VM Windows VirtualBox, copier le dépôt dans un dossier local et
+ouvrir PowerShell depuis sa racine. Il faut PowerShell 5.1 ou ultérieur et
+un compilateur C déjà disponible dans cette session : MSVC `cl`, GCC
+MinGW-w64 ou Clang avec ses outils de liaison Windows. Pour MSVC, utiliser
+le terminal développeur de Visual Studio ou des Build Tools.
+
+```powershell
+powershell -NoProfile -File .\scripts\test-windows.ps1 -Compiler auto -EnvironmentLabel "Windows 11 - VirtualBox"
+```
+
+Le script compile uniquement le module commun et sa suite de tests dans un
+nouveau dossier `build/tests/<campagne>/`, puis conserve le résultat de chaque
+cas et les journaux. Les rapports `results.json`, `matrix.csv`, `junit.xml`
+et `summary.md` permettent de documenter la campagne. Un compilateur absent
+produit un résultat bloqué, sans réutiliser un ancien exécutable.
+
+Ce guide décrit les prérequis, les commandes, les statuts et la portée des
+résultats. La [matrice du laboratoire](lab/test-matrix.csv) reste à renseigner avec les
+rapports des exécutions réellement effectuées dans les VM.
+
+Cette suite valide le module XOR isolé. Elle ne constitue pas un test de
+l'intégration serveur–contrôleur–agent, de TLS ou des autres modules du
+projet. La cible de compilation globale `make all` n'est pas utilisée par
+le lanceur de tests Windows.
 
 ## État du développement
 

@@ -35,15 +35,33 @@ gcc -std=c11 -Wall -Wextra -Wpedantic -Werror \
 /tmp/test_xor
 ```
 
-Le résultat attendu est `All XOR tests passed`. Les tests couvrent :
+Le résultat attendu est `All XOR tests passed`. Le programme expose aussi
+`--json` pour produire les résultats structurés de chaque cas sur sa sortie
+standard. Son code de sortie vaut `0` lorsque tous les cas réussissent, `1`
+si au moins un contrôle échoue et `2` en cas d'utilisation incorrecte ou
+d'erreur d'écriture du résultat. Les contrôles ne reposent pas sur `assert` et restent actifs
+avec `NDEBUG`.
+
+Les tests couvrent :
 
 | Cas | Ce qui est vérifié |
 | --- | --- |
 | Un octet | Le résultat connu `0x41 XOR 0x01 = 0x40` et le décodage. |
 | Données binaires | `0x00`, `0xFF` et une clé répétée produisent les octets attendus. |
+| Toutes les valeurs | Les 256 valeurs d'un octet donnent le résultat attendu avec une clé `0xFF`. |
+| Clé zéro | La transformation avec une clé contenant `0x00` conserve les données. |
 | Tailles variables | L'aller-retour fonctionne de 0 à 9 octets ; la zone après la longueur demandée reste intacte. |
 | Même tampon | Deux transformations successives restaurent le contenu initial. |
 | Arguments invalides | Les appels sont refusés sans modifier l'octet de sortie de contrôle. |
+
+Sous Windows, le script [`scripts/test-windows.ps1`](../scripts/test-windows.ps1)
+compile et exécute ces mêmes sources C avec un compilateur Windows disponible,
+puis conserve les résultats et les journaux dans `build/tests/`. La
+[procédure dédiée](testing-windows.md) permet de reproduire cette vérification
+dans une VM Windows VirtualBox. Il s'agit de tests de la fonction existante,
+sans substitution de son implémentation.
+
+Le catalogue des 12 cas `XOR-01` à `XOR-12` figure dans la procédure Windows.
 
 ## Pourquoi ce n'est pas un chiffrement sûr
 

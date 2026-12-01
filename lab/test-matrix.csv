@@ -1,0 +1,5 @@
+"planned_os","observed_build","vm_label","snapshot","compiler_version","protection_label","protection_version","scope","commit","status","report_path"
+"Windows 10","","VirtualBox","","","Defender","","common/xor","","NOT_RUN",""
+"Windows 10","","VirtualBox","","","Antivirus tiers a preciser","","common/xor","","NOT_RUN",""
+"Windows 11","","VirtualBox","","","Defender","","common/xor","","NOT_RUN",""
+"Windows 11","","VirtualBox","","","Antivirus tiers a preciser","","common/xor","","NOT_RUN",""
