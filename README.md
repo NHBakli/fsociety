@@ -35,22 +35,26 @@ actuel.
 
 ## Configuration C2
 
-Aucune adresse n'est codée en dur dans l'implant. Il lit sa configuration
-dans un fichier `.env` (ou `config.dat` pour l'ancien format `IP PORT`) :
+L'adresse du C2 n'est **pas codée en dur dans les sources** : elle est lue
+depuis `.env` sur la **machine de build**, puis **embarquée dans le binaire**
+à la compilation. La victime n'a donc **rien à configurer**.
 
-1. à côté de la DLL (dossier `WebCache` après déploiement),
-2. puis dans `%APPDATA%\Microsoft\`.
-
-Un modèle est fourni : [`.env.example`](.env.example).
+Modèle fourni : [`.env.example`](.env.example).
 
 ```ini
+# .env (local, non versionné)
 C2_HOST=192.168.219.1
 C2_PORT=4444
 ```
 
-Le loader copie automatiquement `.env` / `config.dat` depuis son dossier vers
-`WebCache`, avec la DLL. Si aucune configuration n'est présente, l'implant
-n'essaie pas une adresse par défaut : il attend et réessaie.
+```sh
+cp .env.example .env    # puis éditer C2_HOST
+./scripts/build_payload.sh
+```
+
+L'implant peut néanmoins lire, en priorité, un `.env` ou `config.dat` placé
+à côté de la DLL (ou dans `%APPDATA%\Microsoft`) pour changer de C2 sans
+recompiler. Sinon il utilise l'adresse embarquée au build.
 
 ## Exemple étudié : XOR
 
