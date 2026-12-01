@@ -49,6 +49,23 @@ Le résultat attendu est `All XOR tests passed`. La note
 [Transformation XOR](docs/xor.md) explique le code et pourquoi le XOR seul
 n'est pas un chiffrement adapté à la protection de communications.
 
+## Documentation technique
+
+Les détails d'implémentation et les protocoles de test sont regroupés dans
+`docs/` :
+
+| Document | Contenu |
+| --- | --- |
+| [`docs/CONTEXT.md`](docs/CONTEXT.md) | Contexte condensé : architecture, build, persistance, commandes opérateur et limites connues. |
+| [`docs/persistence-lab.md`](docs/persistence-lab.md) | Étude de la persistance et variante de service minimale. |
+| [`lab/persistence-demo/SERVICE_TEST_PROTOCOL.md`](lab/persistence-demo/SERVICE_TEST_PROTOCOL.md) | Protocole T1–T6 à rejouer dans la VM Windows. |
+| [`docs/injection.md`](docs/injection.md) | Injection mémoire et chargement du payload. |
+| [`docs/action_plan.md`](docs/action_plan.md) | Plan d'action, fonctionnalités et mapping MITRE ATT&CK. |
+| [`docs/how to escape EDR.md`](docs/how%20to%20escape%20EDR.md) | Pistes d'évasion étudiées (non implémentées). |
+| [`docs/cover ur traces.md`](docs/cover%20ur%20traces.md) | Notes sur l'effacement des traces. |
+| [`docs/xor.md`](docs/xor.md) | Transformation XOR et limites. |
+| [`docs/virology-project.txt`](docs/virology-project.txt) | Notes de cadrage du projet. |
+
 ## État du développement
 
 Le code, les tests et la documentation évoluent par issues. Les composants
