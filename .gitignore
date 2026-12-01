@@ -31,5 +31,8 @@
 svc_status.txt
 config.dat
 *.tmp
+
+# Configuration locale C2 (le modèle versionné est .env.example)
+.env
 implant/dist/
 implant/fsociety-implant.bak

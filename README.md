@@ -33,6 +33,25 @@ actuel.
 | `lab/` | Description de l'environnement de laboratoire. |
 | `docs/` | Explications et notes du projet. |
 
+## Configuration C2
+
+Aucune adresse n'est codée en dur dans l'implant. Il lit sa configuration
+dans un fichier `.env` (ou `config.dat` pour l'ancien format `IP PORT`) :
+
+1. à côté de la DLL (dossier `WebCache` après déploiement),
+2. puis dans `%APPDATA%\Microsoft\`.
+
+Un modèle est fourni : [`.env.example`](.env.example).
+
+```ini
+C2_HOST=192.168.219.1
+C2_PORT=4444
+```
+
+Le loader copie automatiquement `.env` / `config.dat` depuis son dossier vers
+`WebCache`, avec la DLL. Si aucune configuration n'est présente, l'implant
+n'essaie pas une adresse par défaut : il attend et réessaie.
+
 ## Exemple étudié : XOR
 
 La fonction `xor_transform` illustre une transformation réversible d'octets.

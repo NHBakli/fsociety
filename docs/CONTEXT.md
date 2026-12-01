@@ -4,8 +4,8 @@
 
 ## Composants réels
 - `server/` C2 **C** Linux : `fsociety-server`, **4444 agents** + **5555 opérateurs**, **clair/no-auth**, slots `MAX_CLIENTS=10`. Protocole `BEACON id`, `RESULT id out`, `NONE`, `TASK id cmd`, `LIST`, `RESULT id`, `OK/ERROR/UNKNOWN`. beacon **5s**, reconnect **30s**.
-- `controller/` `fsociety-controller`, `127.0.0.1:5555`, **1 connexion/commande**, `LIST/TASK/RESULT/exit`. C2 ici **`10.188.152.166`**.
-- `implant/` Windows `main.c`, DLL `BUILD_DLL`, `DllMain`+**`ServiceMain`**, `payload_main`, `_popen`, config `config.dat`/`APPDATA`/`hardcodé`, agent `agent-PID`. 
+- `controller/` `fsociety-controller`, `127.0.0.1:5555`, **1 connexion/commande**, `LIST/TASK/RESULT/exit`. C2 configuré via **`.env`** (`C2_HOST`/`C2_PORT`), **aucune IP en dur**.
+- `implant/` Windows `main.c`, DLL `BUILD_DLL`, `DllMain`+**`ServiceMain`**, `payload_main`, `_popen`, config **`.env`/`config.dat`** (dossier DLL puis `%APPDATA%`, le loader copie dans WebCache), agent `agent-PID`. 
 - `loader/` squelette **cassé** ; vrai loader `implant/src/main.c`. `common/`, `c2/`, `build/` vides. `implant/Makefile` **déprécié no-op**. 
 - `fivenine` persistance ; `keylog`, `config`, `injection`, `whiterose` **minimal** ; `mrrobot/elliot/privsec/darkarmy/...` vides. `LICENSE` vide.
 
@@ -13,7 +13,7 @@
 - `fsociety.exe`+`fsociety.enc` même dossier, **admin lab**, `.\fsociety.exe`.
 - `fsociety.enc` = **XOR `0x5A` `fsociety.dll`**, `encrypt.py`. 
 - crée `%LOCALAPPDATA%\Microsoft\Windows\WebCache\svchost.exe` (**copie `fsociety.exe` non signée**) + `svchost.dll`, lance cache, **`CreateRemoteThread`+`LoadLibraryA` -> `explorer.exe`**, **auto-suppression `fsociety.exe`+`.enc`**, `hide_console`. 
-- `config.dat` C2 ; fallback `10.188.152.166:4444`. C2 **clair**. 
+- C2 configuré via **`.env`** (`C2_HOST`/`C2_PORT`) ou `config.dat` ; **aucune IP en dur** ; C2 **clair**. 
 - Defender a flaggé `WebCache\svchost.exe` `Trojan:Win32/Bearfoos.A!ml`; `SVC_PERSIST_MIN` ne supprime pas ça.
 
 ## Persistance

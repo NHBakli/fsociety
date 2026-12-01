@@ -127,9 +127,11 @@ présent** pour y loger la DLL (`modules/fivenine/fivenine.c`,
 ## Contexte SYSTEM et configuration C2
 
 svchost tourne en SYSTEM : `%APPDATA%` n'est pas celui de l'utilisateur.
-`config.dat` est donc **aussi** écrit à côté de la DLL (WebCache) et l'implant
-le lit en priorité (`config_load_path`), puis retombe sur `%APPDATA%`, puis
-sur l'adresse codée du lab. Sans cela, l'implant en SYSTEM perdrait le C2.
+La configuration C2 (`.env` avec `C2_HOST`/`C2_PORT`, ou `config.dat` pour
+l'ancien format) est donc **aussi** lue à côté de la DLL (WebCache), puis dans
+`%APPDATA%\Microsoft`. Le loader copie ces fichiers dans WebCache. **Aucune
+adresse n'est codée en dur** : sans configuration, l'implant attend qu'elle
+soit déposée et réessaie. Sans cela, l'implant en SYSTEM perdrait le C2.
 
 ## Commandes opérateur
 

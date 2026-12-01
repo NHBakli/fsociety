@@ -12,8 +12,9 @@
 - [ ] Session administrateur dans la VM (nécessaire pour modifier un service).
 - [ ] Serveur C2 lancé sur la machine hôte : `./server/fsociety-server`.
 - [ ] Adresse du C2 vue depuis la VM : sur l'hôte, `ip addr show vmnet8`
-      (VMware NAT). Valeur du lab : `10.188.152.166`. Si elle change, éditer
-      la valeur de repli dans `implant/src/main.c` (`payload_main`).
+      (VMware NAT). La renseigner dans un fichier `.env` (`C2_HOST`/`C2_PORT`)
+      placé à côté de `fsociety.exe` (le loader le copie dans WebCache) ou
+      dans `%APPDATA%\Microsoft\.env`. Aucune adresse n'est codée en dur.
 - [ ] Noter l'état de Windows Defender (activé/désactivé) pour chaque test :
       le sujet exige la furtivité AV, il faut donc mesurer honnêtement.
 
