@@ -19,3 +19,20 @@
 /controller/fsociety-controller
 /implant/fsociety-implant
 /loader/fsociety-loader
+*.exe
+
+# Root deliverables (rebuilt locally, never committed)
+/fsociety.dll
+/fsociety.enc
+/fsociety.exe
+/c2/fsociety-c2
+
+# Runtime artefacts
+svc_status.txt
+config.dat
+*.tmp
+
+# Configuration locale C2 (le modèle versionné est .env.example)
+.env
+implant/dist/
+implant/fsociety-implant.bak

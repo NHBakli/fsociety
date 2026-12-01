@@ -81,3 +81,5 @@ Le sujet l'exige : *"by rolling them back rather than wiping everything"*.
 | Logs système | Rollback ciblé, pas wipe |
 | Logs réseau | HTTPS, pas de logs côté C2, pas de rafale |
 | Logs commandes | Effacer `ConsoleHost_history.txt`, ou shell built-in |
+
+> `SVC_PERSIST_MIN` réduit artefacts persistance, mais `ServiceDll`/service/`AUTO_START`/`svchost`, `WebCache`, injection restent observables. Rollback ≠ no detection. Voir [`CONTEXT.md`](CONTEXT.md).

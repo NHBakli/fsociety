@@ -33,6 +33,29 @@ actuel.
 | `lab/` | Description de l'environnement de laboratoire. |
 | `docs/` | Explications et notes du projet. |
 
+## Configuration C2
+
+L'adresse du C2 n'est **pas codée en dur dans les sources** : elle est lue
+depuis `.env` sur la **machine de build**, puis **embarquée dans le binaire**
+à la compilation. La victime n'a donc **rien à configurer**.
+
+Modèle fourni : [`.env.example`](.env.example).
+
+```ini
+# .env (local, non versionné)
+C2_HOST=192.168.219.1
+C2_PORT=4444
+```
+
+```sh
+cp .env.example .env    # puis éditer C2_HOST
+./scripts/build_payload.sh
+```
+
+L'implant peut néanmoins lire, en priorité, un `.env` ou `config.dat` placé
+à côté de la DLL (ou dans `%APPDATA%\Microsoft`) pour changer de C2 sans
+recompiler. Sinon il utilise l'adresse embarquée au build.
+
 ## Exemple étudié : XOR
 
 La fonction `xor_transform` illustre une transformation réversible d'octets.
@@ -48,6 +71,23 @@ gcc -std=c11 -Wall -Wextra -Wpedantic -Werror \
 Le résultat attendu est `All XOR tests passed`. La note
 [Transformation XOR](docs/xor.md) explique le code et pourquoi le XOR seul
 n'est pas un chiffrement adapté à la protection de communications.
+
+## Documentation technique
+
+Les détails d'implémentation et les protocoles de test sont regroupés dans
+`docs/` :
+
+| Document | Contenu |
+| --- | --- |
+| [`docs/CONTEXT.md`](docs/CONTEXT.md) | Contexte condensé : architecture, build, persistance, commandes opérateur et limites connues. |
+| [`docs/persistence-lab.md`](docs/persistence-lab.md) | Étude de la persistance et variante de service minimale. |
+| [`lab/persistence-demo/SERVICE_TEST_PROTOCOL.md`](lab/persistence-demo/SERVICE_TEST_PROTOCOL.md) | Protocole T1–T6 à rejouer dans la VM Windows. |
+| [`docs/injection.md`](docs/injection.md) | Injection mémoire et chargement du payload. |
+| [`docs/action_plan.md`](docs/action_plan.md) | Plan d'action, fonctionnalités et mapping MITRE ATT&CK. |
+| [`docs/how to escape EDR.md`](docs/how%20to%20escape%20EDR.md) | Pistes d'évasion étudiées (non implémentées). |
+| [`docs/cover ur traces.md`](docs/cover%20ur%20traces.md) | Notes sur l'effacement des traces. |
+| [`docs/xor.md`](docs/xor.md) | Transformation XOR et limites. |
+| [`docs/virology-project.txt`](docs/virology-project.txt) | Notes de cadrage du projet. |
 
 ## État du développement
 

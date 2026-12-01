@@ -433,3 +433,5 @@ main                          # Version stable, démontrable
 | **Wipe** | Suppression complète des logs (très suspect, souvent détecté). | — |
 | **Anti-VM** | Techniques pour détecter si le code s'exécute dans une machine virtuelle. | — |
 | **Anti-debug** | Techniques pour détecter un débogueur attaché au processus. | — |
+
+> **État réel actualisé** : voir [`CONTEXT.md`](CONTEXT.md). `SVC_PERSIST_MIN` / `SVC_UNPERSIST_MIN` (`SVC_PERSIST` intact) = persistance service **faible bruit** (admin/SYSTEM, pas `runas`, pas `svchost.exe`, pas `schtasks`, pas backup, pas `RESTART`, service déjà `AUTO_START`, 1 écriture `ServiceDll`, mémoire session, snapshot restauration). `whiterose` **minimal** (`wr_xor_copy`, `wr_xor_match`, `wr_resolve`) ; **pas** AMSI bypass / unhooking / syscalls / Defender off. **Sections « planifié » ≠ implémenté. No detection non garanti.**
