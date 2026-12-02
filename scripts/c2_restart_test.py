@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Test de résilience du C2 : l'implant (simulé par scripts/sim_agent.py)
-doit survivre à un redémarrage du serveur fsociety-server et se
-réenregistrer automatiquement, sans intervention opérateur.
+"""C2 resilience test: the implant (simulated by scripts/sim_agent.py) must
+survive a fsociety-server restart and re-register automatically, without
+operator intervention.
 
-Scénario :
-  1. démarrage du serveur C2
-  2. démarrage de l'agent simulé (boucle BEACON toutes les 5 s)
-  3. TASK + RESULT avant redémarrage
-  4. kill -9 du serveur
-  5. redémarrage du serveur
-  6. l'agent doit se réenregistrer et reprendre TASK/RESULT
+Scenario:
+  1. start the C2 server
+  2. start the simulated agent (BEACON loop every 5 s)
+  3. TASK + RESULT before the restart
+  4. kill -9 the server
+  5. restart the server
+  6. the agent must re-register and resume TASK/RESULT
 """
 import socket
 import subprocess
@@ -22,8 +22,8 @@ CTRL_PORT = 5555
 
 
 def ctrl(msg):
-    """Une commande contrôleur = une connexion (protocole du serveur :
-    connect -> envoie -> réponse -> close)."""
+    """One controller command = one connection (server protocol:
+    connect -> send -> reply -> close)."""
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     s.settimeout(5)
     try:
@@ -62,24 +62,24 @@ def main():
         print(f"{'PASS' if ok else 'FAIL'} - {name}" +
               (f" ({detail})" if detail else ""), flush=True)
 
-    print("== 1. Demarrage du serveur C2 ==", flush=True)
+    print("== 1. Start C2 server ==", flush=True)
     srv = subprocess.Popen([SERVER], stdout=subprocess.PIPE,
                            stderr=subprocess.STDOUT, text=True)
     time.sleep(1)
-    check("serveur demarre", srv.poll() is None,
-          "serveur mort" if srv.poll() is not None else "")
+    check("server started", srv.poll() is None,
+          "server dead" if srv.poll() is not None else "")
 
-    print("== 2. Demarrage de l'agent simule ==", flush=True)
+    print("== 2. Start simulated agent ==", flush=True)
     ag = subprocess.Popen([sys.executable, "scripts/sim_agent.py"],
                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                           text=True)
     time.sleep(1)
 
     ok = wait_until(lambda: "agent-test" in ctrl("LIST"), 15)
-    check("agent enregistre aupres du C2", ok)
+    check("agent registered with C2", ok)
 
-    print("== 3. TASK/RESULT avant redemarrage ==", flush=True)
-    check("TASK accepte", ctrl("TASK agent-test whoami") == "OK")
+    print("== 3. TASK/RESULT before restart ==", flush=True)
+    check("TASK accepted", ctrl("TASK agent-test whoami") == "OK")
 
     res = ""
     def got_result():
@@ -88,39 +88,39 @@ def main():
         return res not in ("NONE", "") and not res.startswith("<conn failed")
 
     ok = wait_until(got_result, 10)
-    check("resultat recupere avant redemarrage", ok, res[:60] if ok else res)
+    check("result received before restart", ok, res[:60] if ok else res)
 
-    print("== 4. Arret brutal du C2 (kill -9) ==", flush=True)
+    print("== 4. Hard C2 stop (kill -9) ==", flush=True)
     srv.kill()
     srv.wait()
-    time.sleep(8)  # l'agent detecte la coupure et retente sa connexion
-    check("C2 arrete", True)
+    time.sleep(8)  # the agent notices the disconnect and retries
+    check("C2 stopped", True)
 
-    print("== 5. Redemarrage du C2 ==", flush=True)
+    print("== 5. C2 restart ==", flush=True)
     srv2 = subprocess.Popen([SERVER], stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT, text=True)
     time.sleep(1)
-    check("C2 redemarre", srv2.poll() is None)
+    check("C2 restarted", srv2.poll() is None)
 
     ok = wait_until(lambda: "agent-test" in ctrl("LIST"), 60)
-    check("agent reenregistre apres redemarrage du C2", ok)
+    check("agent re-registered after C2 restart", ok)
 
     if ok:
-        check("TASK accepte (post-restart)",
+        check("TASK accepted (post-restart)",
               ctrl("TASK agent-test systeminfo") == "OK")
         res = ""
         ok2 = wait_until(got_result, 10)
-        check("resultat recupere (post-restart)", ok2,
+        check("result received (post-restart)", ok2,
               res[:60] if ok2 else res)
 
-    print("== 6. Nettoyage ==", flush=True)
+    print("== 6. Cleanup ==", flush=True)
     ag.kill()
     ag.wait()
     srv2.kill()
     srv2.wait()
 
     failed = [r for r in results if not r[1]]
-    print("\n== BILAN ==", flush=True)
+    print("\n== SUMMARY ==", flush=True)
     for name, ok_, detail in results:
         print(f"  [{'PASS' if ok_ else 'FAIL'}] {name}", flush=True)
     print(f"{len(results) - len(failed)}/{len(results)} tests OK", flush=True)

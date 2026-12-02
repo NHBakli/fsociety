@@ -1,180 +1,321 @@
-#include <windows.h>
-#include <stdio.h>
-#include <string.h>
-#include <stdlib.h>
-#include <shlobj.h>
 #include "config.h"
 
-#define CONFIG_LINE_MAX 512
+#include <windows.h>
+#include <shlobj.h>
+#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
-void get_config_path(char *path, size_t max_len) {
-    char appdata[MAX_PATH];
+/** Fallback directory when %APPDATA% is unavailable. */
+#define CONFIG_FALLBACK_DIR "C:\\Windows\\Temp"
+
+static bool config_is_valid_port(long port) {
+    return port > 0L && port <= (long)CONFIG_PORT_MAX;
+}
+
+static bool config_copy_string(char *dst, size_t dst_len, const char *src) {
+    if (dst == NULL || dst_len == 0U || src == NULL) {
+        return false;
+    }
+
+    const int written = snprintf(dst, dst_len, "%s", src);
+    return written >= 0 && (size_t)written < dst_len;
+}
+
+static config_status_e config_join_path(char *out, size_t out_len, const char *dir,
+                                        const char *name) {
+    if (out == NULL || out_len == 0U || dir == NULL || name == NULL) {
+        return CONFIG_ERR_PARAM;
+    }
+
+    const int written = snprintf(out, out_len, "%s\\%s", dir, name);
+    if (written < 0 || (size_t)written >= out_len) {
+        return CONFIG_ERR_PARAM;
+    }
+
+    return CONFIG_OK;
+}
+
+static char *config_trim(char *text) {
+    if (text == NULL) {
+        return NULL;
+    }
+
+    while (*text == ' ' || *text == '\t' || *text == '\r' || *text == '\n') {
+        text++;
+    }
+
+    char *end = text + strlen(text);
+    while (end > text &&
+           (end[-1] == ' ' || end[-1] == '\t' || end[-1] == '\r' || end[-1] == '\n')) {
+        end--;
+        *end = '\0';
+    }
+
+    return text;
+}
+
+static void config_strip_quotes(char *value) {
+    if (value == NULL) {
+        return;
+    }
+
+    const size_t len = strlen(value);
+    if (len < (size_t)CONFIG_QUOTE_LEN) {
+        return;
+    }
+
+    const bool double_quoted = value[0] == '"' && value[len - 1U] == '"';
+    const bool single_quoted = value[0] == '\'' && value[len - 1U] == '\'';
+    if (!double_quoted && !single_quoted) {
+        return;
+    }
+
+    memmove(value, value + 1, len - (size_t)CONFIG_QUOTE_LEN);
+    value[len - (size_t)CONFIG_QUOTE_LEN] = '\0';
+}
+
+static bool config_parse_port(const char *text, int *port_out) {
+    if (text == NULL || port_out == NULL) {
+        return false;
+    }
+
+    errno = 0;
+    char *end = NULL;
+    const long value = strtol(text, &end, 10);
+    if (errno != 0 || end == text || *end != '\0' || !config_is_valid_port(value)) {
+        return false;
+    }
+
+    *port_out = (int)value;
+    return true;
+}
+
+static bool config_parse_env_line(char *line, char *host, size_t host_len, bool *has_host,
+                                  int *port) {
+    char *current = config_trim(line);
+    if (current == NULL || *current == '\0' || *current == '#') {
+        return true;
+    }
+
+    char *separator = strchr(current, '=');
+    if (separator == NULL) {
+        return true;
+    }
+
+    *separator = '\0';
+    char *key = config_trim(current);
+    char *value = config_trim(separator + 1);
+    if (key == NULL || value == NULL) {
+        return false;
+    }
+
+    config_strip_quotes(value);
+
+    if (_stricmp(key, "C2_HOST") == 0 || _stricmp(key, "C2_IP") == 0) {
+        if (!config_copy_string(host, host_len, value)) {
+            return false;
+        }
+        *has_host = true;
+    } else if (_stricmp(key, "C2_PORT") == 0) {
+        int parsed_port = 0;
+        if (config_parse_port(value, &parsed_port)) {
+            *port = parsed_port;
+        }
+    }
+
+    return true;
+}
+
+static config_status_e config_dir_appdata(char *out, size_t out_len) {
+    if (out == NULL || out_len == 0U) {
+        return CONFIG_ERR_PARAM;
+    }
+
+    char appdata[CONFIG_PATH_MAX] = {0};
     if (SUCCEEDED(SHGetFolderPathA(NULL, CSIDL_APPDATA, NULL, 0, appdata))) {
-        snprintf(path, max_len, "%s\\Microsoft\\config.dat", appdata);
-    } else {
-        snprintf(path, max_len, "C:\\Windows\\Temp\\config.dat");
+        return config_join_path(out, out_len, appdata, "Microsoft");
     }
+
+    return config_copy_string(out, out_len, CONFIG_FALLBACK_DIR) ? CONFIG_OK : CONFIG_ERR_PARAM;
 }
 
-/* Dossier %APPDATA%\Microsoft utilisé pour .env / config.dat. */
-static void config_dir_appdata(char *out, size_t max_len) {
-    char appdata[MAX_PATH];
-    if (SUCCEEDED(SHGetFolderPathA(NULL, CSIDL_APPDATA, NULL, 0, appdata))) {
-        snprintf(out, max_len, "%s\\Microsoft", appdata);
-    } else {
-        snprintf(out, max_len, "C:\\Windows\\Temp");
+config_status_e config_get_path(char *path, size_t max_len) {
+    char dir[CONFIG_PATH_MAX] = {0};
+
+    if (config_dir_appdata(dir, sizeof(dir)) != CONFIG_OK) {
+        return CONFIG_ERR_PARAM;
     }
+
+    return config_join_path(path, max_len, dir, "config.dat");
 }
 
-static char *config_trim(char *s) {
-    while (*s == ' ' || *s == '\t' || *s == '\r' || *s == '\n') s++;
-    char *end = s + strlen(s);
-    while (end > s && (end[-1] == ' ' || end[-1] == '\t' ||
-                       end[-1] == '\r' || end[-1] == '\n'))
-        *--end = '\0';
-    return s;
-}
-
-static void config_strip_quotes(char *v) {
-    size_t n = strlen(v);
-    if (n >= 2 && ((v[0] == '"' && v[n - 1] == '"') ||
-                   (v[0] == '\'' && v[n - 1] == '\''))) {
-        memmove(v, v + 1, n - 2);
-        v[n - 2] = '\0';
+config_status_e config_load_at(const char *path, char *ip_out, size_t ip_len, int *port_out) {
+    if (path == NULL || ip_out == NULL || ip_len == 0U || port_out == NULL) {
+        return CONFIG_ERR_PARAM;
     }
-}
 
-static int config_load_at(const char *path, char *ip_out, int *port_out) {
-    FILE *f = fopen(path, "r");
-    if (!f) return -1;
-
-    if (fscanf(f, "%63s %d", ip_out, port_out) != 2) {
-        fclose(f);
-        return -1;
+    FILE *file = fopen(path, "r");
+    if (file == NULL) {
+        return CONFIG_ERR_IO;
     }
-    fclose(f);
-    return 0;
-}
 
-/* Format .env :
- *   C2_HOST=192.168.219.1
- *   C2_PORT=4444
- * Les lignes vides et commentaires (#) sont ignorés. */
-int config_load_env(const char *dir, char *ip_out, size_t ip_len, int *port_out) {
-    if (!dir || !dir[0] || !ip_out || ip_len == 0 || !port_out) return -1;
-
-    char path[MAX_PATH];
-    snprintf(path, sizeof(path), "%s\\.env", dir);
-
-    FILE *f = fopen(path, "r");
-    if (!f) return -1;
-
-    char host[64] = {0};
+    char ip[CONFIG_IP_MAX] = {0};
     int port = 0;
+    const int scanned = fscanf(file, "%63s %d", ip, &port);
+    fclose(file);
+
+    if (scanned != 2 || !config_is_valid_port((long)port)) {
+        return CONFIG_ERR_FORMAT;
+    }
+
+    if (!config_copy_string(ip_out, ip_len, ip)) {
+        return CONFIG_ERR_PARAM;
+    }
+
+    *port_out = port;
+    return CONFIG_OK;
+}
+
+config_status_e config_load_env(const char *dir, char *ip_out, size_t ip_len, int *port_out) {
+    if (dir == NULL || ip_out == NULL || ip_len == 0U || port_out == NULL) {
+        return CONFIG_ERR_PARAM;
+    }
+
+    char path[CONFIG_PATH_MAX] = {0};
+    if (config_join_path(path, sizeof(path), dir, ".env") != CONFIG_OK) {
+        return CONFIG_ERR_PARAM;
+    }
+
+    FILE *file = fopen(path, "r");
+    if (file == NULL) {
+        return CONFIG_ERR_IO;
+    }
+
+    char host[CONFIG_IP_MAX] = {0};
+    int port = CONFIG_PORT_DEFAULT;
+    bool has_host = false;
     char line[CONFIG_LINE_MAX];
 
-    while (fgets(line, sizeof(line), f)) {
-        char *s = config_trim(line);
-        if (!*s || *s == '#') continue;
-
-        char *eq = strchr(s, '=');
-        if (!eq) continue;
-        *eq = '\0';
-
-        char *key = config_trim(s);
-        char *val = config_trim(eq + 1);
-        config_strip_quotes(val);
-
-        if (_stricmp(key, "C2_HOST") == 0 || _stricmp(key, "C2_IP") == 0) {
-            strncpy(host, val, sizeof(host) - 1);
-            host[sizeof(host) - 1] = '\0';
-        } else if (_stricmp(key, "C2_PORT") == 0) {
-            port = atoi(val);
+    while (fgets(line, sizeof(line), file) != NULL) {
+        if (!config_parse_env_line(line, host, sizeof(host), &has_host, &port)) {
+            fclose(file);
+            return CONFIG_ERR_FORMAT;
         }
     }
-    fclose(f);
+    fclose(file);
 
-    if (!host[0]) return -1;
-    if (port <= 0 || port > 65535) port = 4444;
+    if (!has_host || !config_is_valid_port((long)port)) {
+        return CONFIG_ERR_FORMAT;
+    }
 
-    strncpy(ip_out, host, ip_len - 1);
-    ip_out[ip_len - 1] = '\0';
+    if (!config_copy_string(ip_out, ip_len, host)) {
+        return CONFIG_ERR_PARAM;
+    }
+
     *port_out = port;
-    return 0;
+    return CONFIG_OK;
 }
 
-int config_load_any(const char *dir, char *ip_out, size_t ip_len, int *port_out) {
-    char appdata_dir[MAX_PATH];
-    char legacy_ip[64];
-    config_dir_appdata(appdata_dir, sizeof(appdata_dir));
+config_status_e config_load_path(const char *dir, char *ip_out, size_t ip_len, int *port_out) {
+    if (dir == NULL) {
+        return CONFIG_ERR_PARAM;
+    }
 
-    if (dir && dir[0]) {
-        /* 1. .env à côté de la DLL (WebCache, dossier du loader, ...) */
-        if (config_load_env(dir, ip_out, ip_len, port_out) == 0) return 0;
+    char path[CONFIG_PATH_MAX] = {0};
+    if (config_join_path(path, sizeof(path), dir, "config.dat") != CONFIG_OK) {
+        return CONFIG_ERR_PARAM;
+    }
 
-        /* 2. config.dat à côté de la DLL (rétro-compatibilité) */
-        if (config_load_path(dir, legacy_ip, port_out) == 0) {
-            strncpy(ip_out, legacy_ip, ip_len - 1);
-            ip_out[ip_len - 1] = '\0';
-            return 0;
+    return config_load_at(path, ip_out, ip_len, port_out);
+}
+
+config_status_e config_load(char *ip_out, size_t ip_len, int *port_out) {
+    char path[CONFIG_PATH_MAX] = {0};
+
+    if (config_get_path(path, sizeof(path)) != CONFIG_OK) {
+        return CONFIG_ERR_PARAM;
+    }
+
+    return config_load_at(path, ip_out, ip_len, port_out);
+}
+
+config_status_e config_load_any(const char *dir, char *ip_out, size_t ip_len, int *port_out) {
+    if (ip_out == NULL || ip_len == 0U || port_out == NULL) {
+        return CONFIG_ERR_PARAM;
+    }
+
+    if (dir != NULL && dir[0] != '\0') {
+        if (config_load_env(dir, ip_out, ip_len, port_out) == CONFIG_OK) {
+            return CONFIG_OK;
+        }
+        if (config_load_path(dir, ip_out, ip_len, port_out) == CONFIG_OK) {
+            return CONFIG_OK;
         }
     }
 
-    /* 3. .env dans %APPDATA%\Microsoft */
-    if (config_load_env(appdata_dir, ip_out, ip_len, port_out) == 0) return 0;
-
-    /* 4. %APPDATA%\Microsoft\config.dat */
-    if (config_load(legacy_ip, port_out) == 0) {
-        strncpy(ip_out, legacy_ip, ip_len - 1);
-        ip_out[ip_len - 1] = '\0';
-        return 0;
+    char appdata_dir[CONFIG_PATH_MAX] = {0};
+    if (config_dir_appdata(appdata_dir, sizeof(appdata_dir)) == CONFIG_OK) {
+        if (config_load_env(appdata_dir, ip_out, ip_len, port_out) == CONFIG_OK) {
+            return CONFIG_OK;
+        }
     }
 
-    return -1;
+    return config_load(ip_out, ip_len, port_out);
 }
 
-int config_load(char *ip_out, int *port_out) {
-    char path[MAX_PATH];
-    get_config_path(path, sizeof(path));
-    return config_load_at(path, ip_out, port_out);
-}
+config_status_e config_save(const char *ip, int port) {
+    char path[CONFIG_PATH_MAX] = {0};
 
-int config_remove(void) {
-    char path[MAX_PATH];
-    get_config_path(path, sizeof(path));
-
-    if (remove(path) == 0) {
-        return 0; /* Succès */
+    if (config_get_path(path, sizeof(path)) != CONFIG_OK) {
+        return CONFIG_ERR_PARAM;
     }
-    return -1;
+
+    if (ip == NULL || ip[0] == '\0' || !config_is_valid_port((long)port)) {
+        return CONFIG_ERR_PARAM;
+    }
+
+    FILE *file = fopen(path, "w");
+    if (file == NULL) {
+        return CONFIG_ERR_IO;
+    }
+
+    const int written = fprintf(file, "%s %d\n", ip, port);
+    fclose(file);
+    return written >= 0 ? CONFIG_OK : CONFIG_ERR_IO;
 }
 
-int config_save(const char *ip, int port) {
-    char path[MAX_PATH];
-    get_config_path(path, sizeof(path));
+config_status_e config_save_path(const char *dir, const char *ip, int port) {
+    if (dir == NULL || ip == NULL || ip[0] == '\0' || !config_is_valid_port((long)port)) {
+        return CONFIG_ERR_PARAM;
+    }
 
-    FILE *f = fopen(path, "w");
-    if (!f) return -1;
+    char path[CONFIG_PATH_MAX] = {0};
+    if (config_join_path(path, sizeof(path), dir, "config.dat") != CONFIG_OK) {
+        return CONFIG_ERR_PARAM;
+    }
 
-    fprintf(f, "%s %d\n", ip, port);
-    fclose(f);
-    return 0;
+    FILE *file = fopen(path, "w");
+    if (file == NULL) {
+        return CONFIG_ERR_IO;
+    }
+
+    const int written = fprintf(file, "%s %d\n", ip, port);
+    fclose(file);
+    return written >= 0 ? CONFIG_OK : CONFIG_ERR_IO;
 }
 
-int config_load_path(const char *dir, char *ip_out, int *port_out) {
-    char path[MAX_PATH];
-    snprintf(path, sizeof(path), "%s\\config.dat", dir);
-    return config_load_at(path, ip_out, port_out);
-}
+config_status_e config_remove(void) {
+    char path[CONFIG_PATH_MAX] = {0};
 
-int config_save_path(const char *dir, const char *ip, int port) {
-    char path[MAX_PATH];
-    snprintf(path, sizeof(path), "%s\\config.dat", dir);
+    if (config_get_path(path, sizeof(path)) != CONFIG_OK) {
+        return CONFIG_ERR_PARAM;
+    }
 
-    FILE *f = fopen(path, "w");
-    if (!f) return -1;
+    if (remove(path) == 0 || errno == ENOENT) {
+        return CONFIG_OK;
+    }
 
-    fprintf(f, "%s %d\n", ip, port);
-    fclose(f);
-    return 0;
+    return CONFIG_ERR_IO;
 }

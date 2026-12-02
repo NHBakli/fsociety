@@ -5,30 +5,55 @@
 #endif
 
 void wr_xor_copy(char *out, const char *in, size_t len, unsigned char key) {
-    if (!out || !in) return;
-    for (size_t i = 0; i < len; i++)
+    if (out == NULL || in == NULL || len == 0U) {
+        return;
+    }
+
+    for (size_t i = 0U; i < len; i++) {
         out[i] = (char)((unsigned char)in[i] ^ key);
+    }
 }
 
-int wr_xor_match(const char *s, const char *pat, size_t len, unsigned char key) {
-    if (!s || !pat) return 0;
-    for (size_t i = 0; i < len; i++) {
-        unsigned char a = (unsigned char)s[i];
-        unsigned char b = (unsigned char)pat[i] ^ key;
-        if (a != b) return 0;
+bool wr_xor_match(const char *s, const char *pat, size_t len, unsigned char key) {
+    if (s == NULL || pat == NULL || len == 0U) {
+        return false;
     }
-    return 1;
+
+    for (size_t i = 0U; i < len; i++) {
+        const unsigned char actual = (unsigned char)s[i];
+        const unsigned char expected = (unsigned char)((unsigned char)pat[i] ^ key);
+        if (actual != expected) {
+            return false;
+        }
+    }
+
+    return true;
 }
 
 void *wr_resolve(const char *module_name, const char *func_name) {
 #ifdef _WIN32
-    if (!module_name || !func_name) return 0;
-    HMODULE h = GetModuleHandleA(module_name);
-    if (!h) h = LoadLibraryA(module_name);
-    if (!h) return 0;
-    return (void *)GetProcAddress(h, func_name);
+    if (module_name == NULL || func_name == NULL) {
+        return NULL;
+    }
+
+    HMODULE module = GetModuleHandleA(module_name);
+    if (module == NULL) {
+        module = LoadLibraryA(module_name);
+    }
+    if (module == NULL) {
+        return NULL;
+    }
+
+    union {
+        FARPROC proc;
+        void *ptr;
+    } resolved = {0};
+
+    resolved.proc = GetProcAddress(module, func_name);
+    return resolved.ptr;
 #else
-    (void)module_name; (void)func_name;
-    return 0;
+    (void)module_name;
+    (void)func_name;
+    return NULL;
 #endif
 }

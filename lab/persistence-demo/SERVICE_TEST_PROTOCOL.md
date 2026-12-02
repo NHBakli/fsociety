@@ -40,7 +40,7 @@ TASK agent-XXXX SVC_PERSIST
 RESULT agent-XXXX
 ```
 
-Résultat attendu : `rc=0 (svc=<nom> hijacke: ServiceDll->implant, demarrage auto, reprise sur echec activee)`.
+Résultat attendu : `rc=0 (svc=<nom> hijacked: ServiceDll->implant, auto-start, restart-on-failure enabled)`.
 
 > **Note UAC** : si l'agent qui exécute la commande tourne dans `explorer.exe`
 > (token filtré), une **invite UAC** apparaît dans la VM : la valider une fois.
@@ -106,7 +106,13 @@ TASK agent-XXXX SVC_UNPERSIST
 RESULT agent-XXXX
 ```
 
-Attendu : `rc=0 (svc=<nom> restaure (ServiceDll + demarrage d'origine))`.
+Attendu : `rc=0 (svc=<nom> restored (ServiceDll + original start type))`.
+
+> **Arrêt depuis le service lui-même** : si `SVC_UNPERSIST` est envoyé à
+> l'agent qui tourne dans le service détourné, l'arrêt du service peut
+> couper l'envoi du `RESULT`. La restauration registre est effectuée **avant**
+> l'arrêt pour que le nettoyage reste fiable ; vérifier ensuite avec
+> `LIST` et `reg query`.
 
 Vérifier dans la VM : `ServiceDll` et `START_TYPE` restaurés, service
 arrêté, plus aucun beacon dans `LIST`, clé de sauvegarde supprimée.
@@ -121,6 +127,35 @@ Get-MpThreatDetection
 Documenter le résultat tel quel (le sujet valorise la démarche
 « connu → détectable → remplacé par mieux »). Piste d'amélioration connue :
 direct syscalls + strings obfusquées supplémentaires (chantier `whiterose`).
+
+## 7bis — Constat automatisé dans la VM
+
+Le script `scripts/persistence_vm_check.ps1` ne modifie rien : il lit le
+registre, le SCM, `WebCache` et Defender, puis écrit un rapport JSON dans
+`%TEMP%`. À copier dans la VM et exécuter en administrateur.
+
+```powershell
+# Avant l'installation : services candidats + état initial
+.\persistence_vm_check.ps1 -Phase Before
+
+# Après T1 : remplacer <nom> par le service renvoyé par SVC_PERSIST(_MIN)
+.\persistence_vm_check.ps1 -Phase After -ServiceName <nom>
+
+# Après T5 : vérifier la restauration
+.\persistence_vm_check.ps1 -Phase Cleanup -ServiceName <nom> `
+    -OriginalDll '<valeur ServiceDll du Before>' `
+    -OriginalStartType <Automatic|Manual|Disabled>
+```
+
+Un code de sortie non nul signifie qu'au moins un contrôle a échoué. Le
+rapport JSON peut être joint aux preuves du jury.
+
+> **Limite `SVC_PERSIST_MIN`** : l'original est gardé **en mémoire** dans le
+> processus qui exécute la commande. Après un redémarrage de la VM, le
+> processus a changé : `SVC_UNPERSIST_MIN` ne peut plus restaurer seul.
+> Restaurer depuis le snapshot ou avec les valeurs du rapport `Before`.
+> Pour un nettoyage après reboot sans snapshot, utiliser `SVC_PERSIST`
+> (sauvegarde registre) **dès l'installation**.
 
 ---
 
@@ -137,6 +172,27 @@ direct syscalls + strings obfusquées supplémentaires (chantier `whiterose`).
 | 7 | Restauration complète après `SVC_UNPERSIST` | `reg query`, `sc qc` |
 | 8 | Scan Defender | `Start-MpScan` |
 
+## Fiche de résultats — persistance service (à remplir en VM)
+
+| Observation | Valeur relevée |
+| --- | --- |
+| Snapshot / date / compte utilisé | À compléter |
+| Defender avant test (activé, signatures) | À compléter |
+| Service choisi par l'implant | À compléter |
+| `ServiceDll` d'origine (type inclus) | À compléter |
+| `START_TYPE` d'origine | À compléter |
+| Sortie de `SVC_PERSIST` (ou `_MIN`) | À compléter |
+| Service RUNNING et hébergé par svchost | À compléter |
+| T2 : délai de réenregistrement après restart C2 | À compléter |
+| T3 : IDs 7031 / 7036 et délai de relance | À compléter |
+| T4 : beacon visible avant login | À compléter |
+| T5 : `ServiceDll` / `START_TYPE` restaurés | À compléter |
+| T6 : détection Defender (nom de menace) | À compléter ou « non détecté » |
+| Nettoyage vérifié (snapshot, registre, fichiers) | À compléter |
+
+Un résultat « non testé » est acceptable s'il est explicite ; il ne doit pas
+être présenté comme une validation.
+
 ## Mapping MITRE ATT&CK
 
 | Technique | ID | Note blue team |
@@ -150,4 +206,4 @@ direct syscalls + strings obfusquées supplémentaires (chantier `whiterose`).
 
 ## Variante `SVC_PERSIST_MIN` (faible bruit) + T1-T6
 
-`SVC_PERSIST` intact. `SVC_PERSIST_MIN` admin/SYSTEM déjà présent, pas `runas`, pas `svchost.exe`, pas `schtasks`, pas `PERSIST`, pas backup, pas `RESTART`, pas `StartService`, service svchost stopped déjà `AUTO_START`, **1 écriture `ServiceDll`**, `ServiceMain`, original mémoire session. `SVC_UNPERSIST_MIN` restaure `ServiceDll`+type si mémoire sinon snapshot/manuel. `fsociety.exe` loader crée encore `WebCache\svchost.*` + injection. `whiterose` minimal. **Rejouer T1->T6 Defender ON. No detection non garanti.** `TASK agent-XXXX SVC_PERSIST_MIN` / `SVC_UNPERSIST_MIN`.
+`SVC_PERSIST` intact. `SVC_PERSIST_MIN` admin/SYSTEM déjà présent, pas `runas`, pas `svchost.exe`, pas `schtasks`, pas `PERSIST`, pas backup, pas `RESTART`, pas `StartService`, service svchost stopped déjà `AUTO_START`, **1 écriture `ServiceDll`**, `ServiceMain`, original mémoire session. `SVC_UNPERSIST_MIN` restaure `ServiceDll`+type si mémoire sinon snapshot/manuel ; il ne stoppe pas le service (l'instance courante garde la DLL jusqu'à l'arrêt/reboot). Un second `SVC_PERSIST_MIN` est idempotent et les services pointant déjà vers `WebCache\svchost.dll` sont ignorés (pas de double hijack). `fsociety.exe` loader crée encore `WebCache\svchost.*` + injection. `whiterose` minimal. **Rejouer T1->T6 Defender ON. No detection non garanti.** `TASK agent-XXXX SVC_PERSIST_MIN` / `SVC_UNPERSIST_MIN`.

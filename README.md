@@ -79,6 +79,8 @@ Les détails d'implémentation et les protocoles de test sont regroupés dans
 
 | Document | Contenu |
 | --- | --- |
+| [`docs/CODE_STANDARDS.md`](docs/CODE_STANDARDS.md) | Normes de code obligatoires : C17, flags stricts, nommage, Doxygen, sécurité mémoire. |
+| [`AGENTS.md`](AGENTS.md) | Règles de travail pour tout agent ou développeur modifiant le dépôt. |
 | [`docs/CONTEXT.md`](docs/CONTEXT.md) | Contexte condensé : architecture, build, persistance, commandes opérateur et limites connues. |
 | [`docs/persistence-lab.md`](docs/persistence-lab.md) | Étude de la persistance et variante de service minimale. |
 | [`lab/persistence-demo/SERVICE_TEST_PROTOCOL.md`](lab/persistence-demo/SERVICE_TEST_PROTOCOL.md) | Protocole T1–T6 à rejouer dans la VM Windows. |
@@ -89,11 +91,32 @@ Les détails d'implémentation et les protocoles de test sont regroupés dans
 | [`docs/xor.md`](docs/xor.md) | Transformation XOR et limites. |
 | [`docs/virology-project.txt`](docs/virology-project.txt) | Notes de cadrage du projet. |
 
+## Qualité du code
+
+Les normes obligatoires sont décrites dans
+[`docs/CODE_STANDARDS.md`](docs/CODE_STANDARDS.md) et rappelées aux agents
+dans [`AGENTS.md`](AGENTS.md). Avant toute Pull Request :
+
+```sh
+make check
+```
+
+La commande vérifie les fonctions de chaîne interdites, les tabulations et
+la longueur des lignes, puis compile le payload Windows avec les flags
+stricts (`-std=c17 -Wall -Wextra -Werror -pedantic -Wconversion…`) et exécute
+les tests hôtes. Si `clang-format` ou `cppcheck` sont installés, ils sont
+également utilisés.
+
+Les commentaires et les documents d'ingénierie sont rédigés **en anglais
+uniquement** : commentaires courts, utiles, sans bannière décorative ni code
+commenté. La qualité des commentaires relève de la revue humaine ; `make
+check` contrôle seulement le format, la longueur et la compilation.
+
 ## État du développement
 
 Le code, les tests et la documentation évoluent par issues. Les composants
 ne forment pas encore une application complète et portable. En particulier,
-le Makefile de l'agent utilise actuellement un framework propre à macOS ; la
-construction de l'ensemble du dépôt dépend donc de la plateforme et des
-travaux restant à réaliser. Le test XOR ci-dessus peut être exécuté
-indépendamment des autres composants.
+le payload Windows se construit par cross-compilation MinGW avec
+`./scripts/build_payload.sh` (voir [`docs/CONTEXT.md`](docs/CONTEXT.md)) ;
+le `Makefile` de `implant/` est déprécié. Le test XOR ci-dessus peut être
+exécuté indépendamment des autres composants.

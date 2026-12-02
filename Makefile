@@ -1,13 +1,26 @@
-.PHONY: all clean payload
+.PHONY: all clean payload check format
 
 all:
 	$(MAKE) -C server
 	$(MAKE) -C controller
 	$(MAKE) -C implant
 
-# Payload Windows : lit .env (C2_HOST/C2_PORT) et embarque l'adresse au build.
+# Windows payload: read .env (C2_HOST/C2_PORT) and embed the address at build time.
 payload:
 	./scripts/build_payload.sh
+
+# Check coding standards and build the payload with strict flags.
+check:
+	./scripts/check_code_style.sh
+
+# Format C sources with clang-format when available.
+format:
+	@if command -v clang-format >/dev/null 2>&1; then \
+		find common implant -type f \( -name '*.c' -o -name '*.h' \) \
+			-print0 | xargs -0 clang-format -i; \
+	else \
+		echo "clang-format absent"; \
+	fi
 
 clean:
 	$(MAKE) -C server clean

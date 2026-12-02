@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Agent simulé : reproduit le protocole BEACON/TASK/RESULT de l'implant
-fsociety pour tester la résilience du C2 sans VM Windows.
+"""Simulated agent: reproduces the fsociety BEACON/TASK/RESULT protocol to
+test C2 resilience without a Windows VM.
 
-Boucle identique à payload_main() : beacon toutes les 5 s, reconnexion
-toutes les 30 s si le C2 est injoignable ou si la session tombe."""
+Same loop as payload_main(): beacon every 5 s, reconnect every 30 s when the
+C2 is unreachable or the session drops.
+"""
 import socket
 import time
 
@@ -26,8 +27,8 @@ def connect():
 
 
 def recv_msg(s, timeout=1.0):
-    """Le serveur répond en un seul send() : on considère le message complet
-    dès qu'un premier chunk arrive."""
+    """The server answers with a single send(): treat the message as complete
+    as soon as the first chunk arrives."""
     s.settimeout(timeout)
     try:
         data = s.recv(4096)
@@ -46,10 +47,10 @@ def run():
     while True:
         s = connect()
         if s is None:
-            log("C2 injoignable - nouvelle tentative dans 30 s")
+            log("C2 unreachable - retry in 30 s")
             time.sleep(RECONNECT_DELAY)
             continue
-        log("session etablie avec le C2")
+        log("session established with C2")
         while True:
             try:
                 s.sendall(f"BEACON {AGENT_ID}".encode())
@@ -57,23 +58,23 @@ def run():
                 break
             reply = recv_msg(s)
             if reply is None:
-                log("session perdue (C2 arrete ?)")
+                log("session lost (C2 stopped?)")
                 break
             reply = reply.strip()
             if reply != "NONE":
-                log(f"tache recue : {reply!r}")
+                log(f"task received: {reply!r}")
                 payload = f"RESULT {AGENT_ID} sim_output:{reply}"
                 try:
                     s.sendall(payload.encode())
                 except OSError:
                     break
-                log("resultat envoye")
+                log("result sent")
             time.sleep(BEACON_INTERVAL)
         try:
             s.close()
         except OSError:
             pass
-        log("reconnexion dans 30 s")
+        log("reconnecting in 30 s")
         time.sleep(RECONNECT_DELAY)
 
 

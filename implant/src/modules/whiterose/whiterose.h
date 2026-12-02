@@ -1,30 +1,49 @@
 #ifndef WHITEROSE_H
 #define WHITEROSE_H
 
+#include <stdbool.h>
 #include <stddef.h>
 
-/* ==========================================================
- * whiterose — durcissement MINIMAL (furtivité), PAS un bypass AV.
- *
- * Ce module N'implémente PAS : contournement Defender, AMSI bypass,
- * unhooking ntdll, syscalls malveillants, exclusions AV, ni garantie
- * « non détecté ». Il ne désactive jamais l'antivirus.
- *
- * Fournit seulement des primitives petites et honnêtes :
- *  - wr_xor_copy   : copie déchiffrée XOR d'une chaîne ;
- *  - wr_xor_match  : comparaison XOR sans chaîne claire contiguë ;
- *  - wr_resolve    : résolution dynamique LoadLibraryA + GetProcAddress.
- *
- * Le reste du plan `whiterose` (syscalls directs, NtCreateThreadEx,
- * QueueUserAPC, unhooking, AMSI, timing, artefacts disque…) reste à
- * implémenter et à TESTER sur VM Defender ON. Aucune promesse.
- * ========================================================== */
+/*
+ * whiterose — minimal hardening, not an AV bypass.
+ * Provides XOR copy/match and dynamic resolution only.
+ * No AMSI, unhooking, syscall, or Defender bypass is implemented.
+ * Full plan and limitations: docs/how to escape EDR.md.
+ */
 
-/* XOR key typique projet : 0x42 (commandes) ; payload DLL sur disque : 0x5A. */
-#define WR_XOR_KEY 0x42
+/** XOR key used by implant commands. */
+enum { WR_XOR_KEY = 0x42 };
 
+/**
+ * @brief Copy a string while applying a byte-wise XOR.
+ *
+ * @param[out] out Destination buffer (non-NULL, at least @p len bytes).
+ * @param[in]  in  Source buffer (non-NULL, at least @p len bytes).
+ * @param[in]  len Number of bytes to transform.
+ * @param[in]  key XOR key.
+ */
 void wr_xor_copy(char *out, const char *in, size_t len, unsigned char key);
-int  wr_xor_match(const char *s, const char *pat, size_t len, unsigned char key);
+
+/**
+ * @brief Compare a string with an XOR pattern without a clear pattern.
+ *
+ * @param[in] s   String to test (non-NULL).
+ * @param[in] pat XOR-encoded pattern (non-NULL).
+ * @param[in] len Pattern length in bytes.
+ * @param[in] key XOR key.
+ *
+ * @return true if the first @p len bytes match, false otherwise.
+ */
+bool wr_xor_match(const char *s, const char *pat, size_t len, unsigned char key);
+
+/**
+ * @brief Resolve an exported function from a Windows module.
+ *
+ * @param[in] module_name Module name (for example "kernel32.dll"), non-NULL.
+ * @param[in] func_name   Function name, non-NULL.
+ *
+ * @return Function address, or NULL on failure.
+ */
 void *wr_resolve(const char *module_name, const char *func_name);
 
-#endif
+#endif /* WHITEROSE_H */
