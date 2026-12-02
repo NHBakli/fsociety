@@ -19,3 +19,7 @@
 /controller/fsociety-controller
 /implant/fsociety-implant
 /loader/fsociety-loader
+
+# Environment files
+.env
+**/.env
