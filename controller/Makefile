@@ -1,12 +1,13 @@
 CC     = gcc
 CFLAGS = -Wall -Wextra -O2 -Iinclude
-SRCS   = src/main.c src/client.c
+GTK_FLAGS = $(shell pkg-config --cflags --libs gtk+-3.0)
+SRCS   = src/client.c src/ui.c
 TARGET = fsociety-controller
 
 all: $(TARGET)
 
 $(TARGET):
-	$(CC) $(CFLAGS) $(SRCS) -o $(TARGET)
+	$(CC) $(CFLAGS) $(GTK_FLAGS) $(SRCS) -o $(TARGET)
 
 clean:
 	rm -f $(TARGET)
