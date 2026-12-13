@@ -3,7 +3,8 @@ CFLAGS = -Wall -Wextra -O2 -Iinclude
 
 SRCS   = src/main.c \
          src/modules/keylog/keylog.c \
-         src/modules/loot/credscan.c
+         src/modules/loot/credscan.c \
+         ../common/src/xor.c
 
 TARGET = fsociety-implant
 

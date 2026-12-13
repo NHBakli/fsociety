@@ -3,22 +3,34 @@
 #include <sys/socket.h>
 #include "../include/utils.h"
 #include "../include/session.h"
+#include "../../common/include/xor.h" // clé et fonction XOR partagées
+#include "../../common/include/xor.h"
 
 int handle_beacon(int client_socket, const char *agent_id) {
     pthread_mutex_lock(&agents_mutex);
     int idx = register_agent(agent_id);
     if (idx < 0) {
         pthread_mutex_unlock(&agents_mutex);
-        send(client_socket, "NONE", 4, 0);
+        // chiffre "NONE" avant envoi
+        uint8_t enc[8] = {0};
+        xor_transform((uint8_t *)"NONE", enc, 4, (uint8_t *)XOR_KEY, XOR_KEY_LEN);
+        send(client_socket, enc, 4, 0);
         return -1;
     }
     if (agents[idx].has_task) {
-        send(client_socket, agents[idx].task, strlen(agents[idx].task), 0);
+        // chiffre la commande avant envoi à l'implant
+        size_t task_len = strlen(agents[idx].task);
+        uint8_t enc_task[512] = {0};
+        xor_transform((uint8_t *)agents[idx].task, enc_task, task_len, (uint8_t *)XOR_KEY, XOR_KEY_LEN);
+        send(client_socket, enc_task, task_len, 0);
         memset(agents[idx].task, 0, sizeof(agents[idx].task));
         agents[idx].has_task = 0;
         printf("[*] Commande envoyée à l'agent %s\n", agent_id);
     } else {
-        send(client_socket, "NONE", 4, 0);
+        // chiffre "NONE" avant envoi
+        uint8_t enc2[8] = {0};
+        xor_transform((uint8_t *)"NONE", enc2, 4, (uint8_t *)XOR_KEY, XOR_KEY_LEN);
+        send(client_socket, enc2, 4, 0);
     }
     pthread_mutex_unlock(&agents_mutex);
     return 0;

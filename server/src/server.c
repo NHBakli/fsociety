@@ -9,6 +9,8 @@
 #include "../include/utils.h"
 #include "../include/session.h"
 #include "../include/server.h"
+#include "../../common/include/xor.h" // clé et fonction XOR partagées
+
 
 
 void *handle_agent_connection(void *arg) {
@@ -21,6 +23,10 @@ void *handle_agent_connection(void *arg) {
         int n = recv(client_sock, buf, sizeof(buf) - 1, 0);
         if (n <= 0)
             break;
+        // déchiffre les données reçues de l'implant avec XOR
+        uint8_t dec[2048] = {0};
+        xor_transform((uint8_t *)buf, dec, n, (uint8_t *)XOR_KEY, XOR_KEY_LEN);
+        memcpy(buf, dec, n);
         buf[n] = '\0';
 
         char type[16] = {0};

@@ -10,5 +10,8 @@ bool xor_transform(const uint8_t *input,
     size_t length,
     const uint8_t *key,
     size_t key_length);
-
+    
+// clé XOR partagée entre l'implant et le serveur
+#define XOR_KEY     "fsociety"
+#define XOR_KEY_LEN 8
 #endif
