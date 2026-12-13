@@ -79,8 +79,15 @@ section `.text` en mémoire pour retirer les hooks userland.
 ## Phase 5 — Obfuscation statique du loader
 
 Réduire le ML statique (`Bearfoos.B!ml`) :
-- stack strings (plus de XOR simple dans les buffers longs),
-- réduction de l'entropie/section suspecte,
+- obfuscation des strings : **✅ fait** — toutes les chaînes sensibles sont XOR
+  (privilèges, `LocalSystem`, blocklist de services, noms d'API advapi32/user32,
+  patterns credscan, messages `hijack`/`restore`, C2 host). IAT vidée des API de
+  persistance/élévation/keylog/injection (résolution `GetProcAddress`). Plus de
+  `WinDefend`/`SetWindowsHookEx`/`hijack`/`persist` en clair.
+  - *stack strings* (remplacer les buffers XOR longs par de la construction à
+    l'exécution) reste une piste optionnelle, non prioritaire.
+- réduction de l'entropie/section suspecte : entropie nominale (`.text` ≈ 6.1,
+  `.rdata` ≈ 5.3 bits/octet, aucune section > 7.0) depuis le retrait du packer.
 - obfuscation des opcodes `syscall` (`0F 05`) introduits par la Phase 1 :
   **✅ fait** — les stubs `wr_sys_dispatch`/`wr_sys_create_thread` ne contiennent
   plus `syscall` ; ils `jmp`/`call` un gadget `syscall; ret` résolu dans `ntdll`
