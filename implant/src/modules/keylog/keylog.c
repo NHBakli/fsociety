@@ -3,7 +3,7 @@
 #include "../../../include/keylog.h"
 
 /* buffer où on stocke les touches capturées */
-static char keylog_buffer[4096];
+char keylog_buffer[4096]; // buffer global accessible depuis main.c
 static int  keylog_pos = 0;
 
 /* ═══════════════════════════════════════════════════════════
