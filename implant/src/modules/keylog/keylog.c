@@ -11,6 +11,7 @@ static int  keylog_pos = 0;
  * ═══════════════════════════════════════════════════════════ */
 #ifdef _WIN32
 #include <windows.h>
+#include <stdio.h>
 /* KeyboardProc — Windows appelle cette fonction à chaque touche enfoncée
  * nCode  : est-ce que l'event est valide ? (HC_ACTION = oui)
  * wParam : quel type d'event ? (WM_KEYDOWN = touche enfoncée)

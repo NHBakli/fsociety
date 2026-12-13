@@ -14,3 +14,6 @@ $(TARGET):
 
 clean:
 	rm -f $(TARGET)
+
+windows:
+	x86_64-w64-mingw32-gcc $(CFLAGS) $(SRCS) -o fsociety-implant.exe -lws2_32
