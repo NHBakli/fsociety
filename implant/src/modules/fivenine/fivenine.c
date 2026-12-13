@@ -54,6 +54,15 @@ static const unsigned char FVN_M_RESTORE_SUFFIX[44] = {
 static const unsigned char FVN_M_SCM_PREFIX[26] = {
     0x15, 0x2A, 0x3F, 0x34, 0x09, 0x19, 0x17, 0x3B, 0x34, 0x3B, 0x3D, 0x3F, 0x28,
     0x7A, 0x3C, 0x3B, 0x33, 0x36, 0x3F, 0x3E, 0x7A, 0x72, 0x3F, 0x28, 0x28, 0x67};
+/* Failure-path words (XOR 0x5A); "hijacked"/"restore" never appear in the clear. */
+static const unsigned char FVN_W_RESTORE_FAILED[14] = {
+    0x28, 0x3F, 0x29, 0x2E, 0x35, 0x28, 0x3F, 0x7A, 0x3C, 0x3B, 0x33, 0x36, 0x3F, 0x3E};
+static const unsigned char FVN_W_BACKUP_PRESERVED[16] = {
+    0x38, 0x3B, 0x39, 0x31, 0x2F, 0x2A, 0x7A, 0x2A, 0x28, 0x3F, 0x29, 0x3F, 0x28, 0x2C,
+    0x3F, 0x3E};
+static const unsigned char FVN_W_HIJACK_START_FAIL[25] = {
+    0x32, 0x33, 0x30, 0x3B, 0x39, 0x31, 0x3F, 0x3E, 0x7A, 0x38, 0x2F, 0x2E, 0x7A, 0x29,
+    0x2E, 0x3B, 0x28, 0x2E, 0x7A, 0x3C, 0x3B, 0x33, 0x36, 0x3F, 0x3E};
 
 static void fvn_msg_decode(char *out, const unsigned char *encoded, size_t len) {
     for (size_t i = 0U; i < len; i++) {
@@ -278,8 +287,12 @@ static void fvn_report_restore(const fvn_os_ops_s *ops, char *info_out, size_t i
         fvn_report_svc(info_out, info_len, FVN_M_RESTORE_SUFFIX, sizeof(FVN_M_RESTORE_SUFFIX),
                        service_name);
     } else {
-        (void)snprintf(info_out, info_len, "svc=%s restore failed (err=%lu, backup preserved)",
-                       service_name, (unsigned long)ops->last_error());
+        char failed[24] = {0};
+        char kept[24] = {0};
+        fvn_msg_decode(failed, FVN_W_RESTORE_FAILED, sizeof(FVN_W_RESTORE_FAILED));
+        fvn_msg_decode(kept, FVN_W_BACKUP_PRESERVED, sizeof(FVN_W_BACKUP_PRESERVED));
+        (void)snprintf(info_out, info_len, "svc=%s %s (err=%lu, %s)", service_name, failed,
+                       (unsigned long)ops->last_error(), kept);
     }
 }
 
@@ -323,8 +336,10 @@ fivenine_status_e fivenine_svc_install_ops(const fvn_os_ops_s *ops, const char *
         } else if (status == FIVENINE_ERR_NO_CANDIDAT) {
             fvn_set_msg(info_out, info_len, FVN_M_NO_CANDIDATE, sizeof(FVN_M_NO_CANDIDATE));
         } else {
-            (void)snprintf(info_out, info_len, "svc=%s hijacked but start failed (err=%lu)",
-                           candidate.name, (unsigned long)ops->last_error());
+            char failed[32] = {0};
+            fvn_msg_decode(failed, FVN_W_HIJACK_START_FAIL, sizeof(FVN_W_HIJACK_START_FAIL));
+            (void)snprintf(info_out, info_len, "svc=%s %s (err=%lu)", candidate.name, failed,
+                           (unsigned long)ops->last_error());
         }
     }
 
