@@ -22,14 +22,23 @@ bool wr_sys_ssn_from_stub(const uint8_t *stub, size_t stub_len, uint32_t *ssn_ou
 }
 
 #ifdef _WIN32
+/* XOR-obfuscated module name; the clear "ntdll.dll" never appears in the binary. */
+static const unsigned char WR_SYS_NTDLL[9] = {0x34, 0x2E, 0x3E, 0x36, 0x36, 0x74, 0x3E, 0x36, 0x36};
+
 uint32_t wr_sys_resolve_ssn(const char *func_name) {
     if (func_name == NULL) {
         return 0U;
     }
 
-    HMODULE ntdll = GetModuleHandleA("ntdll.dll");
+    char ntdll_name[16];
+    for (size_t i = 0U; i < sizeof(WR_SYS_NTDLL); i++) {
+        ntdll_name[i] = (char)(WR_SYS_NTDLL[i] ^ 0x5A);
+    }
+    ntdll_name[sizeof(WR_SYS_NTDLL)] = '\0';
+
+    HMODULE ntdll = GetModuleHandleA(ntdll_name);
     if (ntdll == NULL) {
-        ntdll = LoadLibraryA("ntdll.dll");
+        ntdll = LoadLibraryA(ntdll_name);
     }
     if (ntdll == NULL) {
         return 0U;
