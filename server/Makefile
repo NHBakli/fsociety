@@ -1,8 +1,17 @@
 CC     = gcc
-CFLAGS = -Wall -Wextra -O2 -Iinclude
+CFLAGS = -std=c17 -Wall -Wextra -Werror -pedantic \
+         -Wshadow -Wconversion -Wsign-conversion -Wformat=2 -Wundef \
+         -Wstrict-prototypes -Wvla -Wcast-qual -Wpointer-arith -Wwrite-strings \
+         -O2 -Iinclude
 SRCS = src/main.c src/utils.c src/session.c src/server.c src/controller.c src/logger.c
 TARGET = fsociety-server
-$(TARGET):
-	$(CC) $(CFLAGS) $(SRCS) -o $(TARGET) -lpthread
+
+.PHONY: all clean
+
+all: $(TARGET)
+
+$(TARGET): $(SRCS)
+	$(CC) $(CFLAGS) $(SRCS) -o $(TARGET) -pthread
+
 clean:
 	rm -f $(TARGET)

@@ -1,18 +1,18 @@
-#include <string.h>
-#include <pthread.h>
-#include "../include/utils.h"
-#include "../include/server.h"
-#include "../include/controller.h"
+#include <stdlib.h>
 
-int main() {
-    memset(agents, 0, sizeof(agents));
-    pthread_t t_agents, t_ctrl;
+#include "logger.h"
+#include "server.h"
 
-    pthread_create(&t_agents, NULL, listen_agents, NULL);
-    pthread_create(&t_ctrl, NULL, listen_controler, NULL);
+int main(void) {
+    log_info("fsociety-server starting (agents 4444, operators 5555)");
 
-    pthread_join(t_agents, NULL);
-    pthread_join(t_ctrl, NULL);
+    server_ctx_s *ctx = server_ctx_create();
+    if (ctx == NULL) {
+        log_error("failed to allocate server context");
+        return 1;
+    }
 
-    return 0;
+    const int result = server_run(ctx);
+    server_ctx_destroy(ctx);
+    return result == 0 ? 0 : 1;
 }

