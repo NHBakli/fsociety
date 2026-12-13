@@ -81,7 +81,10 @@ section `.text` en mémoire pour retirer les hooks userland.
 Réduire le ML statique (`Bearfoos.B!ml`) :
 - stack strings (plus de XOR simple dans les buffers longs),
 - réduction de l'entropie/section suspecte,
-- obfuscation des opcodes `syscall` (`0F 05`) introduits par la Phase 1.
+- obfuscation des opcodes `syscall` (`0F 05`) introduits par la Phase 1 :
+  **✅ fait** — les stubs `wr_sys_dispatch`/`wr_sys_create_thread` ne contiennent
+  plus `syscall` ; ils `jmp`/`call` un gadget `syscall; ret` résolu dans `ntdll`
+  (`wr_sys_resolve_gadget`). Vérifié : `0F 05` absent de la section `.text`.
 - **Packer section-crypter retiré** (`pack_payload.py`) : lui-même flaggé
   `DefenseEvasion.A!ml`, donc supprimé du dépôt — la piste reste notée ici.
 - **Critère** : `strings`/entropie → moins de signaux statiques, `Bearfoos` atténué.

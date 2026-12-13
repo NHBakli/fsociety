@@ -71,6 +71,14 @@ int main(void) {
     HMODULE ntdll = GetModuleHandleA("ntdll.dll");
     int sys_failures = 0;
 
+    /* Indirect syscalls redirect to a `syscall; ret` gadget in ntdll. */
+    const uintptr_t gadget = wr_sys_resolve_gadget();
+    printf("syscall gadget: %p\n", (const void *)gadget);
+    if (gadget == 0U) {
+        printf("no syscall;ret gadget found; indirect syscalls unavailable\n");
+        return 1;
+    }
+
     /* NtClose: one argument, deterministic error for an invalid handle. */
     {
         uint32_t ssn = wr_sys_resolve_ssn("NtClose");
@@ -79,8 +87,8 @@ int main(void) {
             nt_close_fn fn;
         } resolved = {0};
         resolved.proc = GetProcAddress(ntdll, "NtClose");
-        const long direct = (long)wr_sys_dispatch(ssn, (uintptr_t)(HANDLE)(uintptr_t)-1, 0U,
-                                                  0U, 0U, 0U, 0U);
+        const long direct = (long)wr_sys_dispatch(gadget, ssn, (uintptr_t)(HANDLE)(uintptr_t)-1,
+                                                  0U, 0U, 0U, 0U, 0U);
         const long expected = resolved.fn((HANDLE)(uintptr_t)-1);
         print_status("NtClose(-1)   direct", direct);
         print_status("  real", expected);
@@ -102,8 +110,8 @@ int main(void) {
         unsigned char buf_real[48] = {0};
         unsigned long ret_direct = 0U;
         unsigned long ret_real = 0U;
-        const long direct = (long)wr_sys_dispatch(ssn, (uintptr_t)GetCurrentProcess(), 0U,
-                                                  (uintptr_t)buf_direct, 48U,
+        const long direct = (long)wr_sys_dispatch(gadget, ssn, (uintptr_t)GetCurrentProcess(),
+                                                  0U, (uintptr_t)buf_direct, 48U,
                                                   (uintptr_t)&ret_direct, 0U);
         const long expected = resolved.fn(GetCurrentProcess(), 0L, buf_real, 48U, &ret_real);
         const int same = direct == expected && ret_direct == ret_real &&
