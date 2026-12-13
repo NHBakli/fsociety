@@ -1,6 +1,6 @@
 # TODO — fsociety (étapes restantes)
 
-> État au 13 déc 2026. Reprendre ici. Chaque entrée référence un ticket, au
+> État au 14 déc 2026. Reprendre ici. Chaque entrée référence un ticket, au
 > format `/* TODO(#N): ... */` dans le code.
 
 ## Fait (récapitulatif)
@@ -51,6 +51,18 @@
 - **Étape 8 (server)** — slots **réutilisés sur disconnect** + **purge 30 s sans
   beacon** (socket « à moitié ouvert »). Corrige les agents fantômes et le blocage
   de `MAX_CLIENTS`.
+- **Étape 9 (whiterose Phase 5 — obfuscation statique)** — réduction du signal
+  statique (`Bearfoos.B!ml`/`Wacapew.C!ml`) :
+  - strings sensibles XOR `0x5A` (privilèges, `LocalSystem`, **blocklist des
+    services critiques**, noms d'API advapi32/user32, patterns credscan,
+    messages `hijack`/`restore`, `fsocietySvc`, C2 host) ;
+  - **IAT vidée** des API de persistance/élévation/keylog/injection
+    (résolution `GetProcAddress`, `USER32` totalement absent de l'IAT) ;
+  - **syscall indirect** : plus d'opcode `0F 05` — les stubs `wr_sys_dispatch`/
+    `wr_sys_create_thread` `jmp`/`call` un gadget `syscall; ret` résolu dans
+    `ntdll` (`wr_sys_resolve_gadget`), avec fallback kernel32.
+  `make check` vert ; `0F 05` absent de `.text`. **Validé en VM** (persistance +
+  agent OK, plus de flag statique constaté).
 
 ## Reste à faire / en cours
 
@@ -58,15 +70,16 @@
 Le hijack `ServiceDll` est fait **directement par le loader élevé**, plus par
 `runas`. Permissions corrigées, **validé en VM (T1–T4)**.
 
-### whiterose — phases restantes (2–6)
-Voir `docs/whiterose-plan.md` : unhooking ntdll, injection alternative (APC),
-anti-VM/debug, obfuscation statique (dont le `0F 05`), persistance moins
-surveillée. La Phase 1 (syscalls) est faite.
+### whiterose — phases restantes (2, 3, 4, 6)
+Voir `docs/whiterose-plan.md` : unhooking ntdll (2), injection alternative APC
+(3), anti-VM/debug (4), persistance moins surveillée (6). La Phase 1 (syscalls)
+et la Phase 5 (obfuscation statique) sont faites.
 
 ### T6 — point antivirus (honnête)
 `Start-MpScan` sur `WebCache` + `Get-MpThreatDetection` : documenter les flags
 (`Bearfoos.B!ml`, `Persistence.A!ml`, `DefenseEvasion.A!ml`) et la piste
-d'amélioration. Pas de `no detection` garanti.
+d'amélioration. Après la Phase 5, plus de flag statique constaté en VM ; la
+mesure formelle avant/après reste à consigner. Pas de `no detection` garanti.
 
 ## Vérification (faite sur la VM)
 - ✅ Redéployer `fsociety.exe` + `fsociety.enc`, lancer `.\fsociety.exe` **en
@@ -74,6 +87,8 @@ d'amélioration. Pas de `no detection` garanti.
 - ✅ `svc_status.txt` = `0 svc=AppMgmt hijacked` ; service `RUNNING` (svchost).
 - ✅ Reboot → l'agent svchost re-beaconne avant le logon (T4).
 - ✅ Redémarrage du C2 → l'agent se réenregistre (T2).
+- ✅ Après obfuscation Phase 5 : plus de flag statique constaté (à confirmer
+  formellement par T6).
 - ⏳ `.\fsociety.exe --svc-unpersist` (admin) → restauration complète (à refaire).
 - ⏳ `Start-MpScan` (Defender) + re-upload VirusTotal (comparer les flags).
 
