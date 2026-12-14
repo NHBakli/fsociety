@@ -83,4 +83,19 @@ void agent_disconnect(struct server_ctx_s *ctx, const char *agent_id);
  */
 bool send_all(int socket_fd, const char *data, size_t length);
 
+/**
+ * @brief XOR-encrypt one message with the shared key, then send it.
+ *
+ * Sends the message in clear when the server has no traffic key configured.
+ * The scratch buffer bounds the maximum supported message size.
+ *
+ * @param[in] socket_fd socket descriptor.
+ * @param[in] data message bytes (non-NULL when length > 0).
+ * @param[in] length number of bytes.
+ * @param[in] ctx server context (non-NULL).
+ * @return true on success, false on error or oversized message.
+ */
+bool send_wire(int socket_fd, const char *data, size_t length,
+               const struct server_ctx_s *ctx);
+
 #endif /* UTILS_H */

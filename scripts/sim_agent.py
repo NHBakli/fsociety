@@ -4,7 +4,11 @@ test C2 resilience without a Windows VM.
 
 Same loop as payload_main(): beacon every 5 s, reconnect every 30 s when the
 C2 is unreachable or the session drops.
+
+Traffic is XOR-encrypted with the shared key when FS_TRAFFIC_KEY is set in the
+environment, matching the server and the real implant.
 """
+import os
 import socket
 import time
 
@@ -13,6 +17,17 @@ PORT = 4444
 BEACON_INTERVAL = 5
 RECONNECT_DELAY = 30
 AGENT_ID = "agent-test"
+
+
+def xor_key():
+    key = os.environ.get("FS_TRAFFIC_KEY", "")
+    return key.encode("utf-8") if key else b""
+
+
+def xor(data, key):
+    if not key:
+        return data
+    return bytes(b ^ key[i % len(key)] for i, b in enumerate(data))
 
 
 def connect():
@@ -36,7 +51,7 @@ def recv_msg(s, timeout=1.0):
         return None
     if not data:
         return None
-    return data.decode(errors="replace")
+    return data
 
 
 def log(msg):
@@ -44,6 +59,7 @@ def log(msg):
 
 
 def run():
+    key = xor_key()
     while True:
         s = connect()
         if s is None:
@@ -53,14 +69,14 @@ def run():
         log("session established with C2")
         while True:
             try:
-                s.sendall(f"BEACON {AGENT_ID}".encode())
+                s.sendall(xor(f"BEACON {AGENT_ID}".encode(), key))
             except OSError:
                 break
-            reply = recv_msg(s)
-            if reply is None:
+            raw = recv_msg(s)
+            if raw is None:
                 log("session lost (C2 stopped?)")
                 break
-            reply = reply.strip()
+            reply = xor(raw, key).decode(errors="replace").strip()
             if reply == "RECONNECT":
                 log("reconnect requested by C2")
                 break
@@ -68,7 +84,7 @@ def run():
                 log(f"task received: {reply!r}")
                 payload = f"RESULT {AGENT_ID} sim_output:{reply}"
                 try:
-                    s.sendall(payload.encode())
+                    s.sendall(xor(payload.encode(), key))
                 except OSError:
                     break
                 log("result sent")

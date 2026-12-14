@@ -7,6 +7,7 @@
 #include <sys/socket.h>
 
 #include "server.h"
+#include "xor.h"
 
 static int send_flags(void) {
 #ifdef MSG_NOSIGNAL
@@ -106,4 +107,24 @@ bool send_all(int socket_fd, const char *data, size_t length) {
     }
 
     return true;
+}
+
+bool send_wire(int socket_fd, const char *data, size_t length,
+               const struct server_ctx_s *ctx) {
+    if (ctx == NULL || (length > 0U && data == NULL)) {
+        return false;
+    }
+
+    if (ctx->traffic_key_len == 0U || length == 0U) {
+        return send_all(socket_fd, data, length);
+    }
+
+    if (length > (size_t)RESULT_MAX) {
+        return false;
+    }
+
+    unsigned char enc[RESULT_MAX];
+    (void)xor_transform((const uint8_t *)data, enc, length, ctx->traffic_key,
+                        ctx->traffic_key_len);
+    return send_all(socket_fd, (const char *)enc, length);
 }

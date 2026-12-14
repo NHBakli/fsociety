@@ -11,6 +11,8 @@
 #define CONTROLLER_PORT_MAX 65535U
 /** Local loopback used only when no host is configured. */
 #define CONTROLLER_HOST_DEFAULT "127.0.0.1"
+/** Maximum traffic XOR key length in bytes. */
+#define CONTROLLER_KEY_MAX 64U
 
 /**
  * @brief Connect to the C2 operator socket once.
@@ -42,5 +44,16 @@ int controller_connect_retry(void);
  * @return 0 on success, -1 on invalid parameter or I/O failure.
  */
 int send_command(const char *cmd, char *response_out, size_t response_len);
+
+/**
+ * @brief XOR-encrypt/decrypt one buffer in place with the shared traffic key.
+ *
+ * No-op when FS_TRAFFIC_KEY is not set in the environment. The key is read
+ * from the environment on each call so no mutable global is required.
+ *
+ * @param[in,out] data buffer to transform.
+ * @param[in]     length number of bytes.
+ */
+void controller_xor(char *data, size_t length);
 
 #endif /* CLIENT_H */

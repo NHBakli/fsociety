@@ -54,9 +54,17 @@ static char *gui_request(const char *cmd)
     (void)setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
 
     const size_t len = strlen(cmd);
+    char enc[UI_CMD_MAX + UI_AGENT_ID_MAX + 8U];
+    if (len > sizeof(enc)) {
+        close(sock);
+        return NULL;
+    }
+    memcpy(enc, cmd, len);
+    controller_xor(enc, len);
+
     size_t sent = 0U;
     while (sent < len) {
-        const ssize_t n = send(sock, cmd + sent, len - sent, 0);
+        const ssize_t n = send(sock, enc + sent, len - sent, 0);
         if (n <= 0) {
             close(sock);
             return NULL;
@@ -77,10 +85,14 @@ static char *gui_request(const char *cmd)
             break;
         }
         used += (size_t)n;
-        buf[used] = '\0';
     }
 
     close(sock);
+
+    if (used > 0U) {
+        controller_xor(buf, used);
+    }
+    buf[used] = '\0';
     return buf;
 }
 

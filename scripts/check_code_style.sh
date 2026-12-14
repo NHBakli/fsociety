@@ -49,6 +49,7 @@ PAYLOAD_SRC=(
     implant/src/modules/whiterose/wr_syscall.c
     implant/src/modules/whiterose/wr_syscall_stub.S
     implant/src/modules/loot/credscan.c
+    common/src/xor.c
 )
 PAYLOAD_INC=(
     -Iimplant/include
@@ -58,6 +59,7 @@ PAYLOAD_INC=(
     -Iimplant/src/modules/config
     -Iimplant/src/modules/injection
     -Iimplant/src/modules/whiterose
+    -Icommon/include
 )
 PAYLOAD_LIBS=(-lws2_32 -ladvapi32 -luser32 -lshell32 -lntdll)
 

@@ -68,6 +68,12 @@
   `RESULT` poll, no manual `RESULT`), `[no output]` placeholder for empty
   results, UTF-8 sanitization of Windows output. The old CLI `main.c` is no
   longer built. Host/port from env, no hard-coded IP.
+- **XOR traffic encryption (#26)** — C2 traffic (agent↔server 4444 and
+  operator↔server 5555) XOR-encrypted with a shared key `FS_TRAFFIC_KEY`
+  (`.env` at build → implant, obfuscated `0x5A`; `FS_TRAFFIC_KEY` env var at
+  runtime → server + controller). Opt-in: empty key = plaintext. Removed the
+  hard-coded `"fsociety"` key. `sim_agent.py` + `c2_restart_test.py` support
+  the key.
 
 ## Reste à faire / en cours
 

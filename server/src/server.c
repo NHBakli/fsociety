@@ -15,12 +15,28 @@
 #include "logger.h"
 #include "session.h"
 #include "utils.h"
+#include "xor.h"
 
 /** Per-agent connection thread argument. */
 typedef struct agent_conn_arg_s {
     server_ctx_s *ctx; /**< server context */
     int client_sock;   /**< accepted agent socket */
 } agent_conn_arg_s;
+
+/* Load the shared traffic XOR key from the environment; empty disables
+ * encryption so an unconfigured server stays compatible with plaintext. */
+static void server_load_traffic_key(server_ctx_s *ctx) {
+    const char *key = getenv("FS_TRAFFIC_KEY");
+    if (key == NULL || key[0] == '\0') {
+        ctx->traffic_key_len = 0U;
+        return;
+    }
+
+    const size_t len = strlen(key);
+    const size_t copy = len > FS_TRAFFIC_KEY_MAX ? FS_TRAFFIC_KEY_MAX : len;
+    memcpy(ctx->traffic_key, key, copy);
+    ctx->traffic_key_len = copy;
+}
 
 server_ctx_s *server_ctx_create(void) {
     server_ctx_s *ctx = (server_ctx_s *)calloc(1U, sizeof(*ctx));
@@ -38,6 +54,7 @@ server_ctx_s *server_ctx_create(void) {
         return NULL;
     }
 
+    server_load_traffic_key(ctx);
     return ctx;
 }
 
@@ -100,6 +117,10 @@ static void *handle_agent_connection(void *arg) {
                 continue;
             }
             break;
+        }
+        if (ctx->traffic_key_len > 0U) {
+            (void)xor_transform((const uint8_t *)recv_buf, (uint8_t *)recv_buf,
+                                (size_t)n, ctx->traffic_key, ctx->traffic_key_len);
         }
         recv_buf[n] = '\0';
 

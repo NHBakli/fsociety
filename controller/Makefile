@@ -11,7 +11,7 @@ STRICT_CFLAGS = -std=c17 -Wall -Wextra -Werror -pedantic -Wshadow \
                 -Wwrite-strings
 
 TARGET = fsociety-controller
-OBJS   = build/client.o build/ui.o
+OBJS   = build/client.o build/ui.o build/xor.o
 
 .PHONY: all clean
 
@@ -21,10 +21,13 @@ $(TARGET): $(OBJS)
 	$(CC) $(OBJS) -o $(TARGET) $(GTK_LIBS)
 
 build/client.o: src/client.c include/client.h | build
-	$(CC) $(STRICT_CFLAGS) -O2 -Iinclude -c src/client.c -o $@
+	$(CC) $(STRICT_CFLAGS) -O2 -Iinclude -I../common/include -c src/client.c -o $@
 
 build/ui.o: src/ui.c include/ui.h | build
-	$(CC) -Wall -Wextra -O2 -Iinclude $(GTK_CFLAGS) -c src/ui.c -o $@
+	$(CC) -Wall -Wextra -O2 -Iinclude -I../common/include $(GTK_CFLAGS) -c src/ui.c -o $@
+
+build/xor.o: ../common/src/xor.c ../common/include/xor.h | build
+	$(CC) $(STRICT_CFLAGS) -I../common/include -c ../common/src/xor.c -o $@
 
 build:
 	mkdir -p build

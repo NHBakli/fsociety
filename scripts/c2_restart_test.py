@@ -11,6 +11,7 @@ Scenario:
   5. restart the server
   6. the agent must re-register and resume TASK/RESULT
 """
+import os
 import socket
 import subprocess
 import sys
@@ -21,14 +22,22 @@ CTRL_HOST = "127.0.0.1"
 CTRL_PORT = 5555
 
 
+def xor(data, key):
+    if not key:
+        return data
+    return bytes(b ^ key[i % len(key)] for i, b in enumerate(data))
+
+
 def ctrl(msg):
     """One controller command = one connection (server protocol:
-    connect -> send -> reply -> close)."""
+    connect -> send -> reply -> close). Traffic is XOR-encrypted with the
+    shared key when FS_TRAFFIC_KEY is set."""
+    key = os.environ.get("FS_TRAFFIC_KEY", "").encode("utf-8")
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     s.settimeout(5)
     try:
         s.connect((CTRL_HOST, CTRL_PORT))
-        s.sendall(msg.encode())
+        s.sendall(xor(msg.encode(), key))
         data = b""
         while True:
             try:
@@ -38,7 +47,7 @@ def ctrl(msg):
             if not chunk:
                 break
             data += chunk
-        return data.decode(errors="replace").strip()
+        return xor(data, key).decode(errors="replace").strip()
     except OSError as e:
         return f"<conn failed: {e}>"
     finally:

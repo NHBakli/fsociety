@@ -9,7 +9,7 @@
 
 int handle_beacon(server_ctx_s *ctx, int client_socket, const char *agent_id) {
     if (ctx == NULL || agent_id == NULL || agent_id[0] == '\0') {
-        (void)send_all(client_socket, "NONE", 4U);
+        (void)send_wire(client_socket, "NONE", 4U, ctx);
         return -1;
     }
 
@@ -17,25 +17,23 @@ int handle_beacon(server_ctx_s *ctx, int client_socket, const char *agent_id) {
     const int idx = agent_register(ctx, agent_id, client_socket);
     if (idx < 0) {
         pthread_mutex_unlock(&ctx->agents_mutex);
-        (void)send_all(client_socket, "NONE", 4U);
+        (void)send_wire(client_socket, "NONE", 4U, ctx);
         return -1;
     }
 
     agent_slot_s *slot = &ctx->agents[idx];
     if (slot->has_task) {
-        (void)send_all(client_socket, slot->task, strlen(slot->task));
+        (void)send_wire(client_socket, slot->task, strlen(slot->task), ctx);
         memset(slot->task, 0, sizeof(slot->task));
         slot->has_task = 0;
     } else {
-        (void)send_all(client_socket, "NONE", 4U);
+        (void)send_wire(client_socket, "NONE", 4U, ctx);
     }
     pthread_mutex_unlock(&ctx->agents_mutex);
     return 0;
 }
 
 int handle_result(server_ctx_s *ctx, int client_socket, const char *agent_id, const char *result) {
-    (void)client_socket;
-
     if (ctx == NULL || agent_id == NULL || result == NULL) {
         return -1;
     }
@@ -44,7 +42,7 @@ int handle_result(server_ctx_s *ctx, int client_socket, const char *agent_id, co
     const int idx = agent_find(ctx, agent_id);
     if (idx < 0) {
         pthread_mutex_unlock(&ctx->agents_mutex);
-        (void)send_all(client_socket, "UNKNOWN", 7U);
+        (void)send_wire(client_socket, "UNKNOWN", 7U, ctx);
         return -1;
     }
 

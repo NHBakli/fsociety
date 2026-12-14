@@ -1,6 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include "client.h"
+#include "xor.h"
 
 #include <arpa/inet.h>
 #include <errno.h>
@@ -91,7 +92,7 @@ static bool send_all(int socket_fd, const char *data, size_t length) {
     return true;
 }
 
-static bool recv_all(int socket_fd, char *out, size_t out_len) {
+static bool recv_all(int socket_fd, char *out, size_t out_len, size_t *received_len) {
     if (socket_fd < 0 || out == NULL || out_len == 0U) {
         return false;
     }
@@ -113,7 +114,24 @@ static bool recv_all(int socket_fd, char *out, size_t out_len) {
         out[used] = '\0';
     }
 
+    if (received_len != NULL) {
+        *received_len = used;
+    }
     return true;
+}
+
+void controller_xor(char *data, size_t length) {
+    const char *env = getenv("FS_TRAFFIC_KEY");
+    if (env == NULL || env[0] == '\0' || length == 0U) {
+        return;
+    }
+
+    const size_t key_len = strlen(env);
+    const size_t copy = key_len > CONTROLLER_KEY_MAX ? CONTROLLER_KEY_MAX : key_len;
+
+    unsigned char key[CONTROLLER_KEY_MAX];
+    memcpy(key, env, copy);
+    (void)xor_transform((const uint8_t *)data, (uint8_t *)data, length, key, copy);
 }
 
 int connect_to_server(void) {
@@ -159,12 +177,27 @@ int send_command(const char *cmd, char *response_out, size_t response_len) {
 
     response_out[0] = '\0';
     const int sock = controller_connect_retry();
-    if (!send_all(sock, cmd, strlen(cmd))) {
+
+    const size_t cmd_len = strlen(cmd);
+    if (cmd_len >= (size_t)CONTROLLER_RECV_MAX) {
+        close(sock);
+        return -1;
+    }
+    char enc[CONTROLLER_RECV_MAX];
+    memcpy(enc, cmd, cmd_len);
+    controller_xor(enc, cmd_len);
+
+    if (!send_all(sock, enc, cmd_len)) {
         close(sock);
         return -1;
     }
 
-    const bool received = recv_all(sock, response_out, response_len);
+    size_t received_len = 0U;
+    const bool received = recv_all(sock, response_out, response_len, &received_len);
     close(sock);
+
+    if (received) {
+        controller_xor(response_out, received_len);
+    }
     return received ? 0 : -1;
 }

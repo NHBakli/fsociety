@@ -6,17 +6,22 @@
 #include <stdint.h>
 
 /**
- * @brief Apply a repeating XOR between input data and a key.
+ * @brief Apply a byte-wise repeating-key XOR transform.
  *
- * @param[in]  input      Data to transform (may be NULL when length = 0).
- * @param[out] output     Output buffer (may be equal to input).
- * @param[in]  length     Number of bytes to transform.
- * @param[in]  key        XOR key (non-NULL, key_length > 0).
- * @param[in]  key_length Key size.
+ * XOR is symmetric, so the same call both encrypts and decrypts. The output
+ * buffer may alias the input buffer for an in-place transform.
  *
- * @return true on success, false if a parameter is invalid.
+ * @param[in]     input      source bytes (non-NULL when length > 0).
+ * @param[out]    output     destination bytes (may alias input).
+ * @param[in]     length     number of bytes to transform.
+ * @param[in]     key        XOR key bytes (non-NULL).
+ * @param[in]     key_length key size in bytes (> 0).
+ * @return true on success, false on invalid parameters.
  */
-bool xor_transform(const uint8_t *input, uint8_t *output, size_t length, const uint8_t *key,
+bool xor_transform(const uint8_t *input,
+                   uint8_t *output,
+                   size_t length,
+                   const uint8_t *key,
                    size_t key_length);
 
 #endif /* FSOCIETY_XOR_H */
