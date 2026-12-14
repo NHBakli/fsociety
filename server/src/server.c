@@ -12,6 +12,7 @@
 #include <unistd.h>
 
 #include "controller.h"
+#include "env.h"
 #include "http.h"
 #include "logger.h"
 #include "session.h"
@@ -25,19 +26,10 @@ typedef struct http_listen_arg_s {
     bool is_operator;  /**< true for the operator channel */
 } http_listen_arg_s;
 
-/* Load the shared traffic XOR key from the environment; empty disables
+/* Load the shared traffic XOR key from .env (env var fallback); empty disables
  * encryption so an unconfigured server stays compatible with plaintext. */
 static void server_load_traffic_key(server_ctx_s *ctx) {
-    const char *key = getenv("FS_TRAFFIC_KEY");
-    if (key == NULL || key[0] == '\0') {
-        ctx->traffic_key_len = 0U;
-        return;
-    }
-
-    const size_t len = strlen(key);
-    const size_t copy = len > FS_TRAFFIC_KEY_MAX ? FS_TRAFFIC_KEY_MAX : len;
-    memcpy(ctx->traffic_key, key, copy);
-    ctx->traffic_key_len = copy;
+    ctx->traffic_key_len = env_load_traffic_key(ctx->traffic_key, FS_TRAFFIC_KEY_MAX);
 }
 
 server_ctx_s *server_ctx_create(void) {

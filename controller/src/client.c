@@ -1,6 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include "client.h"
+#include "env.h"
 #include "http.h"
 #include "xor.h"
 
@@ -99,17 +100,16 @@ static bool send_all(int socket_fd, const char *data, size_t length) {
 }
 
 void controller_xor(char *data, size_t length) {
-    const char *env = getenv("FS_TRAFFIC_KEY");
-    if (env == NULL || env[0] == '\0' || length == 0U) {
+    if (length == 0U) {
         return;
     }
 
-    const size_t key_len = strlen(env);
-    const size_t copy = key_len > CONTROLLER_KEY_MAX ? CONTROLLER_KEY_MAX : key_len;
-
-    unsigned char key[CONTROLLER_KEY_MAX];
-    memcpy(key, env, copy);
-    (void)xor_transform((const uint8_t *)data, (uint8_t *)data, length, key, copy);
+    unsigned char key[CONTROLLER_KEY_MAX] = {0};
+    const size_t key_len = env_load_traffic_key(key, CONTROLLER_KEY_MAX);
+    if (key_len == 0U) {
+        return;
+    }
+    (void)xor_transform((const uint8_t *)data, (uint8_t *)data, length, key, key_len);
 }
 
 int connect_to_server(void) {

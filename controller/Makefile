@@ -11,7 +11,7 @@ STRICT_CFLAGS = -std=c17 -Wall -Wextra -Werror -pedantic -Wshadow \
                 -Wwrite-strings
 
 TARGET = fsociety-controller
-OBJS   = build/client.o build/ui.o build/xor.o build/http.o
+OBJS   = build/client.o build/ui.o build/xor.o build/http.o build/env.o
 
 .PHONY: all clean
 
@@ -31,6 +31,9 @@ build/xor.o: ../common/src/xor.c ../common/include/xor.h | build
 
 build/http.o: ../common/src/http.c ../common/include/http.h | build
 	$(CC) $(STRICT_CFLAGS) -I../common/include -c ../common/src/http.c -o $@
+
+build/env.o: ../common/src/env.c ../common/include/env.h | build
+	$(CC) $(STRICT_CFLAGS) -I../common/include -c ../common/src/env.c -o $@
 
 build:
 	mkdir -p build

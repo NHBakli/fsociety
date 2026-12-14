@@ -88,6 +88,8 @@ C_FILES=(
     common/src/xor.c
     common/include/http.h
     common/src/http.c
+    common/include/env.h
+    common/src/env.c
     common/tests/test_xor.c
     server/include/controller.h
     server/include/logger.h
