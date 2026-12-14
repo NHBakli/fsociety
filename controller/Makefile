@@ -1,13 +1,31 @@
-CC     = gcc
-CFLAGS = -Wall -Wextra -O2 -Iinclude
-GTK_FLAGS = $(shell pkg-config --cflags --libs gtk+-3.0)
-SRCS   = src/client.c src/ui.c
+CC            = gcc
+PKG           = gtk+-3.0
+GTK_CFLAGS    = $(shell pkg-config --cflags $(PKG))
+GTK_LIBS      = $(shell pkg-config --libs $(PKG))
+
+STRICT_CFLAGS = -std=c17 -Wall -Wextra -Werror -pedantic -Wshadow \
+                -Wconversion -Wsign-conversion -Wformat=2 -Wundef \
+                -Wstrict-prototypes -Wvla -Wcast-qual -Wpointer-arith \
+                -Wwrite-strings
+
 TARGET = fsociety-controller
+OBJS   = build/client.o build/ui.o
+
+.PHONY: all clean
 
 all: $(TARGET)
 
-$(TARGET):
-	$(CC) $(CFLAGS) $(GTK_FLAGS) $(SRCS) -o $(TARGET)
+$(TARGET): $(OBJS)
+	$(CC) $(OBJS) -o $(TARGET) $(GTK_LIBS)
+
+build/client.o: src/client.c include/client.h | build
+	$(CC) $(STRICT_CFLAGS) -O2 -Iinclude -c src/client.c -o $@
+
+build/ui.o: src/ui.c include/ui.h | build
+	$(CC) -Wall -Wextra -O2 -Iinclude $(GTK_CFLAGS) -c src/ui.c -o $@
+
+build:
+	mkdir -p build
 
 clean:
-	rm -f $(TARGET)
+	rm -rf build $(TARGET)

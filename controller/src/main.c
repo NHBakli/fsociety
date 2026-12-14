@@ -1,39 +1,40 @@
-#include <string.h>
 #include <stdio.h>
-#include <sys/socket.h>
-#include <unistd.h>
-#include "../include/client.h"
+#include <stdlib.h>
+#include <string.h>
 
-int main() {
-    char cmd[2048] = {0};
-    char buf[65536] = {0};
+#include "client.h"
 
-    printf("[+] Connecté au C2\n");
+/** Operator command buffer size. */
+#define CONTROLLER_CMD_MAX 2048U
+/** Operator response buffer size. */
+#define CONTROLLER_RESPONSE_MAX 65536U
+
+int main(void) {
+    char cmd[CONTROLLER_CMD_MAX] = {0};
+    char response[CONTROLLER_RESPONSE_MAX] = {0};
 
     while (1) {
         printf("controler> ");
         fflush(stdout);
 
-        if (fgets(cmd, sizeof(cmd), stdin) == NULL) break;
-        cmd[strcspn(cmd, "\n")] = 0;
+        if (fgets(cmd, (int)sizeof(cmd), stdin) == NULL) {
+            break;
+        }
+        cmd[strcspn(cmd, "\n")] = '\0';
 
-        if (strcmp(cmd, "exit") == 0) break;
-        if (strlen(cmd) == 0) continue;
-
-        int sock = connect_to_server();
-        printf("[*] Envoi de la commande & connexion au serveur...\n");
-        if (sock == -1) continue;
-
-        send(sock, cmd, strlen(cmd), 0);
-
-        memset(buf, 0, sizeof(buf));
-        int n = recv(sock, buf, sizeof(buf) - 1, 0);
-        if (n > 0) {
-            buf[n] = '\0';
-            printf("%s\n", buf);
+        if (strcmp(cmd, "exit") == 0) {
+            break;
+        }
+        if (cmd[0] == '\0') {
+            continue;
         }
 
-        close(sock);
+        memset(response, 0, sizeof(response));
+        if (send_command(cmd, response, sizeof(response)) == 0) {
+            printf("%s\n", response);
+        } else {
+            printf("[!] command not sent / no response\n");
+        }
     }
 
     return 0;

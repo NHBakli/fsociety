@@ -338,7 +338,7 @@ main                          # Version stable, démontrable
 | **mrrobot** | Shell distant, shell built-in |
 | **whiterose** | Évasion, anti-VM, anti-debug, syscalls directs, unhooking |
 | **darkarmy** | Mouvement latéral, propagation |
-| **fivenine** | Persistance (registre Run, tâche planifiée, service) |
+| **fivenine** | Persistance (hijack `ServiceDll` + `AUTO_START`, service `SVC_PERSIST`) |
 | **killswitch** | Watchdog, résilience |
 | **elliot** | Extraction de credentials (LSASS, SAM) |
 | **redwheelbarrow** | Nettoyage des traces (rollback logs) |
@@ -433,3 +433,5 @@ main                          # Version stable, démontrable
 | **Wipe** | Suppression complète des logs (très suspect, souvent détecté). | — |
 | **Anti-VM** | Techniques pour détecter si le code s'exécute dans une machine virtuelle. | — |
 | **Anti-debug** | Techniques pour détecter un débogueur attaché au processus. | — |
+
+> **État réel actualisé** : voir [`CONTEXT.md`](CONTEXT.md). `SVC_PERSIST` / `SVC_UNPERSIST` = persistance service hijack `ServiceDll` + `AUTO_START` + `RESTART/5000`, backup registre + restauration, déclenchée par le loader élevé, `ServiceMain` SYSTEM. `whiterose` **minimal** (`wr_xor_copy`, `wr_xor_match`, `wr_resolve`) ; **pas** AMSI bypass / unhooking / syscalls / Defender off. **Sections « planifié » ≠ implémenté. No detection non garanti.**
