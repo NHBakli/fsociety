@@ -83,14 +83,38 @@ static char *gui_request(const char *cmd)
     return buf;
 }
 
+/* Strip carriage returns and repair invalid UTF-8 so the text can be
+ * inserted into a GtkTextBuffer, which rejects non-UTF-8 input. Windows
+ * command output is typically OEM/ANSI encoded and uses CRLF. */
+static gchar *sanitize_text(const char *text)
+{
+    gchar *valid = g_utf8_make_valid(text, -1);
+    GString *clean = g_string_sized_new((gsize)strlen(valid));
+
+    for (const gchar *p = valid; *p != '\0'; p++) {
+        if (*p != '\r') {
+            g_string_append_c(clean, *p);
+        }
+    }
+
+    if (valid != text) {
+        g_free(valid);
+    }
+    return g_string_free(clean, FALSE);
+}
+
 static void append_output(const char *text)
 {
+    gchar *clean = sanitize_text(text);
+
     GtkTextBuffer *buffer =
         gtk_text_view_get_buffer(GTK_TEXT_VIEW(s_output_view));
     GtkTextIter end;
     gtk_text_buffer_get_end_iter(buffer, &end);
-    gtk_text_buffer_insert(buffer, &end, text, -1);
+    gtk_text_buffer_insert(buffer, &end, clean, -1);
     gtk_text_buffer_insert(buffer, &end, "\n", -1);
+
+    g_free(clean);
 }
 
 static void clear_output(void)
