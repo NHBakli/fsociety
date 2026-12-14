@@ -11,10 +11,12 @@
   `wr_resolve` (GetProcAddress). Obfuscation statique des strings/imports uniquement.
 - Injection : `CreateRemoteThread` + `VirtualAllocEx` + `WriteProcessMemory`
   (résolus dynamiquement), stub réfléchi RW→RX.
-- Détections observées (VM, 13/12/2026) :
+- Détections observées (VM, 13/12/2026 — **avant** obfuscation Phase 5) :
   - `Trojan:Win32/Bearfoos.B!ml` — **statique**, sur le loader `fsociety.exe`.
   - `Behavior:Win32/Persistence.A!ml` — **comportementale**, sur `WebCache\svchost.tmp`.
   - `Behavior:Win32/DefenseEvasion.A!ml` — **comportementale**, sur `WebCache\svchost.exe`.
+  - Après la Phase 5 : plus de flag statique (QuickScan + `Get-MpThreatDetection`
+    vides, 14/12/2026) — voir `docs/t6-antivirus.md`.
 
 ## Le distinguo fondamental
 

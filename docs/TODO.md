@@ -76,10 +76,10 @@ Voir `docs/whiterose-plan.md` : unhooking ntdll (2), injection alternative APC
 et la Phase 5 (obfuscation statique) sont faites.
 
 ### T6 — point antivirus (honnête)
-`Start-MpScan` sur `WebCache` + `Get-MpThreatDetection` : documenter les flags
-(`Bearfoos.B!ml`, `Persistence.A!ml`, `DefenseEvasion.A!ml`) et la piste
-d'amélioration. Après la Phase 5, plus de flag statique constaté en VM ; la
-mesure formelle avant/après reste à consigner. Pas de `no detection` garanti.
+`Start-MpScan` + `Get-MpThreatDetection` : **fait** — après la Phase 5, le
+`QuickScan` ne détecte rien et `Get-MpThreatDetection` est vide (plus de flag
+statique). Détail et limites : `docs/t6-antivirus.md`. Le re-upload VirusTotal
+comparatif reste optionnel. Pas de `no detection` garanti.
 
 ## Vérification (faite sur la VM)
 - ✅ Redéployer `fsociety.exe` + `fsociety.enc`, lancer `.\fsociety.exe` **en
@@ -90,7 +90,8 @@ mesure formelle avant/après reste à consigner. Pas de `no detection` garanti.
 - ✅ Après obfuscation Phase 5 : plus de flag statique constaté (à confirmer
   formellement par T6).
 - ✅ `.\fsociety.exe --svc-unpersist` (admin) → restauration complète (T5).
-- ⏳ `Start-MpScan` (Defender) + re-upload VirusTotal (comparer les flags).
+- ✅ `Start-MpScan` (QuickScan) + `Get-MpThreatDetection` → aucune détection
+  après Phase 5 (`docs/t6-antivirus.md`). Re-upload VirusTotal : optionnel.
 
 ## Rappels
 - `make check` avant de déclarer une tâche terminée (voir `AGENTS.md`).
