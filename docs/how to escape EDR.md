@@ -95,3 +95,14 @@ Principe : placer les opérations à haut risque dans des sous-processus ou des 
 - Test contre un EDR gratuit (ex. Sysmon + règles),
 - Analyse des logs générés,
 - Documentation des échecs et mitigations.
+
+## Actualisation honnête
+
+`whiterose` **Phase 1 (syscalls directs)** implémentée : XOR + imports dynamiques
++ `NtAllocateVirtualMemory`/`NtWriteVirtualMemory`/`NtProtectVirtualMemory`/
+`NtCreateThreadEx` via SSN résolus + stubs asm, fallback kernel32
+(`FS_DISABLE_SYSCALLS`). **Pas** `QueueUserAPC`/unhooking/AMSI/Defender bypass/
+obfuscation du `0F 05`. `SVC_PERSIST` hijacke `ServiceDll`/`AUTO_START`/`svchost`
+(permissions corrigées), **restent détectables**. **Defender ON, pas désactivé.
+No detection non garanti.** Voir [`CONTEXT.md`](CONTEXT.md) et
+[`whiterose-plan.md`](whiterose-plan.md).

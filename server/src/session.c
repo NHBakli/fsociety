@@ -1,39 +1,56 @@
+#include "session.h"
+
+#include <pthread.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/socket.h>
-#include "../include/utils.h"
-#include "../include/session.h"
 
-int handle_beacon(int client_socket, const char *agent_id) {
-    pthread_mutex_lock(&agents_mutex);
-    int idx = register_agent(agent_id);
-    if (idx < 0) {
-        pthread_mutex_unlock(&agents_mutex);
-        send(client_socket, "NONE", 4, 0);
+#include "utils.h"
+
+int handle_beacon(server_ctx_s *ctx, int client_socket, const char *agent_id) {
+    if (ctx == NULL || agent_id == NULL || agent_id[0] == '\0') {
+        (void)send_all(client_socket, "NONE", 4U);
         return -1;
     }
-    if (agents[idx].has_task) {
-        send(client_socket, agents[idx].task, strlen(agents[idx].task), 0);
-        memset(agents[idx].task, 0, sizeof(agents[idx].task));
-        agents[idx].has_task = 0;
-        printf("[*] Commande envoyée à l'agent %s\n", agent_id);
-    } else {
-        send(client_socket, "NONE", 4, 0);
+
+    pthread_mutex_lock(&ctx->agents_mutex);
+    const int idx = agent_register(ctx, agent_id, client_socket);
+    if (idx < 0) {
+        pthread_mutex_unlock(&ctx->agents_mutex);
+        (void)send_all(client_socket, "NONE", 4U);
+        return -1;
     }
-    pthread_mutex_unlock(&agents_mutex);
+
+    agent_slot_s *slot = &ctx->agents[idx];
+    if (slot->has_task) {
+        (void)send_all(client_socket, slot->task, strlen(slot->task));
+        memset(slot->task, 0, sizeof(slot->task));
+        slot->has_task = 0;
+    } else {
+        (void)send_all(client_socket, "NONE", 4U);
+    }
+    pthread_mutex_unlock(&ctx->agents_mutex);
     return 0;
 }
 
-int handle_result(int client_socket, const char *agent_id, const char *result) {
-    pthread_mutex_lock(&agents_mutex);
-    int idx = find_agent(agent_id);
-    if (idx < 0) {
-        pthread_mutex_unlock(&agents_mutex);
-        send(client_socket, "UNKNOWN", 7, 0);
+int handle_result(server_ctx_s *ctx, int client_socket, const char *agent_id, const char *result) {
+    (void)client_socket;
+
+    if (ctx == NULL || agent_id == NULL || result == NULL) {
         return -1;
     }
-    strncpy(agents[idx].result, result, sizeof(agents[idx].result) - 1);
-    agents[idx].has_result = 1;
-    pthread_mutex_unlock(&agents_mutex);
+
+    pthread_mutex_lock(&ctx->agents_mutex);
+    const int idx = agent_find(ctx, agent_id);
+    if (idx < 0) {
+        pthread_mutex_unlock(&ctx->agents_mutex);
+        (void)send_all(client_socket, "UNKNOWN", 7U);
+        return -1;
+    }
+
+    agent_slot_s *slot = &ctx->agents[idx];
+    (void)snprintf(slot->result, sizeof(slot->result), "%s", result);
+    slot->has_result = 1;
+    pthread_mutex_unlock(&ctx->agents_mutex);
     return 0;
 }

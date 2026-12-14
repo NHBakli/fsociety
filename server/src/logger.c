@@ -1,10 +1,11 @@
 #include <stdio.h>
-#include <time.h>
+
+#include "logger.h"
 
 void log_info(const char *msg) {
-    printf("[*] %s\n", msg);
+    printf("[*] %s\n", msg != NULL ? msg : "");
 }
 
 void log_error(const char *msg) {
-    printf("[!] %s\n", msg);
+    printf("[!] %s\n", msg != NULL ? msg : "");
 }
