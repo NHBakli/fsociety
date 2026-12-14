@@ -89,7 +89,7 @@ mesure formelle avant/après reste à consigner. Pas de `no detection` garanti.
 - ✅ Redémarrage du C2 → l'agent se réenregistre (T2).
 - ✅ Après obfuscation Phase 5 : plus de flag statique constaté (à confirmer
   formellement par T6).
-- ⏳ `.\fsociety.exe --svc-unpersist` (admin) → restauration complète (à refaire).
+- ✅ `.\fsociety.exe --svc-unpersist` (admin) → restauration complète (T5).
 - ⏳ `Start-MpScan` (Defender) + re-upload VirusTotal (comparer les flags).
 
 ## Rappels
