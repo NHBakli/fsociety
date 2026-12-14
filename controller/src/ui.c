@@ -1,5 +1,6 @@
 #include <gtk/gtk.h>
 
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -133,6 +134,20 @@ static gboolean ui_append(gpointer data)
     return G_SOURCE_REMOVE;
 }
 
+/* Return true when the text contains no printable character. */
+static bool is_blank(const char *text)
+{
+    if (text == NULL) {
+        return true;
+    }
+    for (const char *p = text; *p != '\0'; p++) {
+        if (!g_ascii_isspace((guchar)*p)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 /* Background worker: send the task, then poll for its result until it
  * arrives, the agent is reselected, or the C2 becomes unreachable. */
 static gpointer poll_worker(gpointer data)
@@ -163,7 +178,12 @@ static gpointer poll_worker(gpointer data)
             break;
         }
         if (strcmp(resp, "NONE") != 0) {
-            gdk_threads_add_idle(ui_append, resp);
+            if (is_blank(resp)) {
+                free(resp);
+                gdk_threads_add_idle(ui_append, g_strdup("[no output]"));
+            } else {
+                gdk_threads_add_idle(ui_append, resp);
+            }
             break;
         }
         free(resp);
