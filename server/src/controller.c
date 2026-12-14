@@ -1,179 +1,131 @@
 #include "controller.h"
 
-#include <arpa/inet.h>
-#include <netinet/in.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <string.h>
-#include <sys/socket.h>
-#include <sys/time.h>
-#include <unistd.h>
 
 #include "logger.h"
 #include "server.h"
 #include "utils.h"
-#include "xor.h"
 
-static int controller_listen_open(int port) {
-    const int srv = socket(AF_INET, SOCK_STREAM, 0);
-    if (srv < 0) {
-        return -1;
-    }
-
-    int opt = 1;
-    (void)setsockopt(srv, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt));
-
-    struct sockaddr_in addr = {0};
-    addr.sin_family = AF_INET;
-    addr.sin_addr.s_addr = htonl(INADDR_ANY);
-    addr.sin_port = htons((in_port_t)port);
-
-    if (bind(srv, (const struct sockaddr *)&addr, sizeof(addr)) != 0 ||
-        listen(srv, SOMAXCONN) != 0) {
-        close(srv);
-        return -1;
-    }
-
-    const struct timeval timeout = {RECV_TIMEOUT_SEC, 0};
-    (void)setsockopt(srv, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
-    return srv;
-}
-
-static void controller_send_list(server_ctx_s *ctx, int ctrl_sock) {
-    char list[LIST_MAX] = {0};
+/* Build the connected-agent list into resp. */
+static void controller_build_list(server_ctx_s *ctx, char *resp, size_t resp_cap,
+                                  size_t *resp_len) {
     size_t used = 0U;
 
     pthread_mutex_lock(&ctx->agents_mutex);
     const time_t now = time(NULL);
     for (int i = 0; i < MAX_CLIENTS; i++) {
         agent_slot_s *slot = &ctx->agents[i];
-        /* A half-open socket (agent process killed, no FIN) never returns from
-         * recv; drop agents that stopped beaconing. */
+        /* Drop agents that stopped beaconing (half-open equivalent). */
         if (slot->is_connected && slot->last_beacon != 0 &&
             now - slot->last_beacon > AGENT_STALE_TIMEOUT) {
             slot->is_connected = false;
-            slot->socket_fd = -1;
         }
     }
     for (int i = 0; i < MAX_CLIENTS; i++) {
         const agent_slot_s *slot = &ctx->agents[i];
-        if (!slot->is_connected || slot->agent_id[0] == '\0' || used + 1U >= sizeof(list)) {
+        if (!slot->is_connected || slot->agent_id[0] == '\0' ||
+            used + 1U >= resp_cap) {
             continue;
         }
-        const int written = snprintf(list + used, sizeof(list) - used, "%s\n", slot->agent_id);
-        if (written > 0 && (size_t)written < sizeof(list) - used) {
+        const int written =
+            snprintf(resp + used, resp_cap - used, "%s\n", slot->agent_id);
+        if (written > 0 && (size_t)written < resp_cap - used) {
             used += (size_t)written;
         }
     }
     pthread_mutex_unlock(&ctx->agents_mutex);
 
-    (void)send_wire(ctrl_sock, list, used, ctx);
+    *resp_len = used;
 }
 
-static void controller_send_result(server_ctx_s *ctx, int ctrl_sock, const char *agent_id) {
+/* Return the stored result (or NONE) for one agent. */
+static void controller_build_result(server_ctx_s *ctx, const char *agent_id,
+                                    char *resp, size_t resp_cap, size_t *resp_len) {
     pthread_mutex_lock(&ctx->agents_mutex);
     const int idx = agent_find(ctx, agent_id);
     if (idx < 0 || !ctx->agents[idx].has_result) {
         pthread_mutex_unlock(&ctx->agents_mutex);
-        (void)send_wire(ctrl_sock, "NONE", 4U, ctx);
+        (void)snprintf(resp, resp_cap, "%s", "NONE");
+        *resp_len = strlen(resp);
         return;
     }
 
     agent_slot_s *slot = &ctx->agents[idx];
-    (void)send_wire(ctrl_sock, slot->result, strlen(slot->result), ctx);
+    (void)snprintf(resp, resp_cap, "%s", slot->result);
     memset(slot->result, 0, sizeof(slot->result));
     slot->has_result = 0;
+    *resp_len = strlen(resp);
     pthread_mutex_unlock(&ctx->agents_mutex);
 }
 
-void handle_task_injection(server_ctx_s *ctx, int ctrl_sock, const char *buf) {
-    if (ctx == NULL || buf == NULL) {
-        (void)send_wire(ctrl_sock, "ERROR", 5U, ctx);
-        return;
-    }
-
+/* Inject a task from the operator body "agent-id cmd". */
+static void controller_handle_task(server_ctx_s *ctx, const char *body,
+                                   char *resp, size_t resp_cap, size_t *resp_len) {
     char agent_id[AGENT_ID_MAX] = {0};
-    if (sscanf(buf, "TASK %63s", agent_id) < 1) {
-        (void)send_wire(ctrl_sock, "ERROR", 5U, ctx);
+    if (sscanf(body, "%63s", agent_id) < 1) {
+        (void)snprintf(resp, resp_cap, "%s", "ERROR");
+        *resp_len = strlen(resp);
         return;
     }
 
-    const char *cmd = buf + strlen("TASK ") + strlen(agent_id) + 1U;
+    const size_t id_len = strlen(agent_id);
+    const char *cmd = body + id_len;
+    while (*cmd == ' ') {
+        cmd++;
+    }
 
     pthread_mutex_lock(&ctx->agents_mutex);
     const int idx = agent_find(ctx, agent_id);
     if (idx < 0 || !ctx->agents[idx].is_connected) {
         pthread_mutex_unlock(&ctx->agents_mutex);
-        (void)send_wire(ctrl_sock, "UNKNOWN", 7U, ctx);
+        (void)snprintf(resp, resp_cap, "%s", "UNKNOWN");
+        *resp_len = strlen(resp);
         return;
     }
 
-    const int written = snprintf(ctx->agents[idx].task, sizeof(ctx->agents[idx].task), "%s", cmd);
+    const int written =
+        snprintf(ctx->agents[idx].task, sizeof(ctx->agents[idx].task), "%s", cmd);
     if (written < 0 || (size_t)written >= sizeof(ctx->agents[idx].task)) {
         pthread_mutex_unlock(&ctx->agents_mutex);
-        (void)send_wire(ctrl_sock, "ERROR", 5U, ctx);
+        (void)snprintf(resp, resp_cap, "%s", "ERROR");
+        *resp_len = strlen(resp);
         return;
     }
 
     ctx->agents[idx].has_task = 1;
     pthread_mutex_unlock(&ctx->agents_mutex);
-    (void)send_wire(ctrl_sock, "OK", 2U, ctx);
+    (void)snprintf(resp, resp_cap, "%s", "OK");
+    *resp_len = strlen(resp);
 }
 
-static void controller_dispatch(server_ctx_s *ctx, int ctrl_sock, const char *buf, ssize_t n) {
-    if (strncmp(buf, "TASK ", 5U) == 0) {
-        handle_task_injection(ctx, ctrl_sock, buf);
-    } else if (strncmp(buf, "RECONNECT_ALL", 13U) == 0) {
-        (void)send_wire(ctrl_sock, "OK", 2U, ctx);
-        (void)server_request_agent_reconnect_all(ctx);
-    } else if (strncmp(buf, "LIST", 4U) == 0) {
-        controller_send_list(ctx, ctrl_sock);
-    } else if (strncmp(buf, "RESULT ", 7U) == 0) {
+void controller_dispatch(server_ctx_s *ctx, const http_request_s *req,
+                         char *resp, size_t resp_cap, size_t *resp_len) {
+    if (strcmp(req->method, "GET") == 0 && strcmp(req->path, "/list") == 0) {
+        controller_build_list(ctx, resp, resp_cap, resp_len);
+        return;
+    }
+    if (strcmp(req->method, "POST") == 0 && strcmp(req->path, "/task") == 0) {
+        controller_handle_task(ctx, req->body, resp, resp_cap, resp_len);
+        return;
+    }
+    if (strcmp(req->method, "GET") == 0 && strcmp(req->path, "/result") == 0) {
         char agent_id[AGENT_ID_MAX] = {0};
-        if (sscanf(buf, "RESULT %63s", agent_id) == 1) {
-            controller_send_result(ctx, ctrl_sock, agent_id);
-        } else {
-            (void)send_wire(ctrl_sock, "NONE", 4U, ctx);
+        const char *eq = strchr(req->query, '=');
+        if (eq != NULL) {
+            (void)snprintf(agent_id, sizeof(agent_id), "%s", eq + 1);
         }
-    } else {
-        (void)n;
-        (void)send_wire(ctrl_sock, "UNKNOWN", 7U, ctx);
+        controller_build_result(ctx, agent_id, resp, resp_cap, resp_len);
+        return;
     }
-}
-
-void *listen_controler(void *arg) {
-    server_listen_arg_s *listen_arg = (server_listen_arg_s *)arg;
-    server_ctx_s *ctx = listen_arg->ctx;
-    const int srv = controller_listen_open(PORT_CONTROLER);
-    if (srv < 0) {
-        log_error("listen_controler: socket/bind/listen failed");
-        return NULL;
-    }
-    log_info("operators listener on 5555");
-
-    while (1) {
-        const int ctrl_sock = accept(srv, NULL, NULL);
-        if (ctrl_sock < 0) {
-            continue;
-        }
-
-        const struct timeval timeout = {RECV_TIMEOUT_SEC, 0};
-        (void)setsockopt(ctrl_sock, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
-
-        char buf[RECV_MAX] = {0};
-        const ssize_t n = recv(ctrl_sock, buf, sizeof(buf) - 1U, 0);
-        if (n > 0) {
-            if (ctx->traffic_key_len > 0U) {
-                (void)xor_transform((const uint8_t *)buf, (uint8_t *)buf,
-                                    (size_t)n, ctx->traffic_key, ctx->traffic_key_len);
-            }
-            buf[n] = '\0';
-            controller_dispatch(ctx, ctrl_sock, buf, n);
-        }
-
-        close(ctrl_sock);
+    if (strcmp(req->method, "POST") == 0 && strcmp(req->path, "/reconnect") == 0) {
+        (void)server_request_agent_reconnect_all(ctx);
+        (void)snprintf(resp, resp_cap, "%s", "OK");
+        *resp_len = strlen(resp);
+        return;
     }
 
-    close(srv);
-    return NULL;
+    (void)snprintf(resp, resp_cap, "%s", "UNKNOWN");
+    *resp_len = strlen(resp);
 }

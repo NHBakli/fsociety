@@ -24,7 +24,7 @@ source ./.env
 set +a
 
 : "${C2_HOST:?C2_HOST missing from .env}"
-C2_PORT="${C2_PORT:-4444}"
+C2_PORT="${C2_PORT:-8080}"
 FS_TRAFFIC_KEY="${FS_TRAFFIC_KEY:-}"
 
 # Tolerate a .env edited on Windows (CRLF line endings).
@@ -63,7 +63,7 @@ INC=(
     -Iimplant/src/modules/whiterose
     -Icommon/include
 )
-LIBS=(-lws2_32 -ladvapi32 -luser32 -lshell32 -lntdll)
+LIBS=(-lwinhttp -ladvapi32 -luser32 -lshell32 -lntdll)
 
 # Mandatory flags: see docs/CODE_STANDARDS.md.
 STRICT_CFLAGS=(

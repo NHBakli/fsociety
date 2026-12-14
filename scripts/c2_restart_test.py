@@ -11,15 +11,15 @@ Scenario:
   5. restart the server
   6. the agent must re-register and resume TASK/RESULT
 """
+import http.client
 import os
-import socket
 import subprocess
 import sys
 import time
 
 SERVER = "./server/fsociety-server"
 CTRL_HOST = "127.0.0.1"
-CTRL_PORT = 5555
+CTRL_PORT = 8081
 
 
 def xor(data, key):
@@ -28,30 +28,37 @@ def xor(data, key):
     return bytes(b ^ key[i % len(key)] for i, b in enumerate(data))
 
 
+def command_to_http(msg):
+    """Map a C2 command string onto an HTTP method/path/body."""
+    if msg == "LIST":
+        return ("GET", "/list", "")
+    if msg.startswith("TASK "):
+        return ("POST", "/task", msg[5:])
+    if msg.startswith("RESULT "):
+        return ("GET", f"/result?id={msg[7:]}", "")
+    if msg == "RECONNECT_ALL":
+        return ("POST", "/reconnect", "")
+    return None
+
+
 def ctrl(msg):
-    """One controller command = one connection (server protocol:
-    connect -> send -> reply -> close). Traffic is XOR-encrypted with the
-    shared key when FS_TRAFFIC_KEY is set."""
+    """One controller command = one HTTP request. Traffic is XOR-encrypted
+    with the shared key when FS_TRAFFIC_KEY is set."""
     key = os.environ.get("FS_TRAFFIC_KEY", "").encode("utf-8")
-    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    s.settimeout(5)
+    mapped = command_to_http(msg)
+    if mapped is None:
+        return "<unknown command>"
+
+    method, path, body = mapped
+    conn = http.client.HTTPConnection(CTRL_HOST, CTRL_PORT, timeout=5)
     try:
-        s.connect((CTRL_HOST, CTRL_PORT))
-        s.sendall(xor(msg.encode(), key))
-        data = b""
-        while True:
-            try:
-                chunk = s.recv(4096)
-            except socket.timeout:
-                break
-            if not chunk:
-                break
-            data += chunk
-        return xor(data, key).decode(errors="replace").strip()
-    except OSError as e:
-        return f"<conn failed: {e}>"
+        conn.request(method, path, body=xor(body.encode("utf-8"), key))
+        resp = conn.getresponse()
+        return xor(resp.read(), key).decode(errors="replace").strip()
+    except OSError as exc:
+        return f"<conn failed: {exc}>"
     finally:
-        s.close()
+        conn.close()
 
 
 def wait_until(fn, timeout=40, interval=1):

@@ -74,6 +74,11 @@
   runtime → server + controller). Opt-in: empty key = plaintext. Removed the
   hard-coded `"fsociety"` key. `sim_agent.py` + `c2_restart_test.py` support
   the key.
+- **HTTP transport (#30)** — C2 traffic moved from raw TCP to **HTTP**: the
+  server exposes **HTTP 8080 (agents)** + **8081 (operators)** with a minimal
+  hand-rolled parser (`common/http.c`); the implant uses **WinHTTP** polling
+  (`POST /beacon`, `POST /result`); the controller is an HTTP client. XOR now
+  encrypts the **HTTP body**. `sim_agent.py` + `c2_restart_test.py` updated.
 
 ## Reste à faire / en cours
 
@@ -100,10 +105,6 @@ interactive session. Investigate and fix on the implant side (issue #29).
 ### #28 — Automated lab tests with Ansible + Chocolatey
 Replace manual VM setup/testing with Ansible (WinRM) + Chocolatey provisioning,
 and wire the host-side test scripts into a playbook (issue #28).
-
-### #30 — C2 transport TCP -> HTTP
-Move `BEACON`/`TASK`/`RESULT`/`LIST` from raw TCP to HTTP(S) for traffic blending
-and firewall/EDR evasion; compose with the XOR traffic obfuscation in #26 (issue #30).
 
 ## Vérification (faite sur la VM)
 - ✅ Redéployer `fsociety.exe` + `fsociety.enc`, lancer `.\fsociety.exe` **en

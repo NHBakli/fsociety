@@ -61,7 +61,7 @@ PAYLOAD_INC=(
     -Iimplant/src/modules/whiterose
     -Icommon/include
 )
-PAYLOAD_LIBS=(-lws2_32 -ladvapi32 -luser32 -lshell32 -lntdll)
+PAYLOAD_LIBS=(-lwinhttp -ladvapi32 -luser32 -lshell32 -lntdll)
 
 C_FILES=(
     "${PAYLOAD_SRC[@]}"
@@ -86,6 +86,8 @@ C_FILES=(
     implant/tests/test_wr_syscall_win.c
     common/include/xor.h
     common/src/xor.c
+    common/include/http.h
+    common/src/http.c
     common/tests/test_xor.c
     server/include/controller.h
     server/include/logger.h

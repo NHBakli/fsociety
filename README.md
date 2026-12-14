@@ -44,7 +44,7 @@ Modèle fourni : [`.env.example`](.env.example).
 ```ini
 # .env (local, non versionné)
 C2_HOST=192.168.219.1
-C2_PORT=4444
+C2_PORT=8080
 ```
 
 ```sh
