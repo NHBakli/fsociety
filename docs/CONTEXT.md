@@ -4,7 +4,7 @@
 
 ## Composants réels
 - `server/` C2 **C** Linux : `fsociety-server`, **4444 agents** + **5555 opérateurs**, **clair/no-auth**, slots `MAX_CLIENTS=10`. Protocole `BEACON id`, `RESULT id out`, `NONE`, `TASK id cmd`, `LIST`, `RESULT id`, `OK/ERROR/UNKNOWN`. beacon **5s**, reconnect **30s**. Slots **réutilisés sur disconnect** (un agent mort ne fuit plus le pool) + **purge** d'un agent sans beacon depuis **30 s** (socket « à moitié ouvert » détecté).
-- `controller/` `fsociety-controller`, `127.0.0.1:5555`, **1 connexion/commande**, `LIST/TASK/RESULT/exit`. C2 configuré via **`.env`** (`C2_HOST`/`C2_PORT`), **aucune IP en dur**.
+- `controller/` `fsociety-controller` — **GTK3 GUI** (`src/ui.c`, needs `libgtk-3-dev`), `127.0.0.1:5555`, **1 connexion/commande** (`LIST`/`TASK`/`RESULT`). Sending a task **auto-follows** its result (background poll → display when ready, `[no output]` when empty), no manual `RESULT`. Host/port via env (`CONTROLLER_HOST`/`C2_HOST`/`CONTROLLER_PORT`, loopback default), **no hard-coded IP**. `src/client.c` builds with strict flags, the GTK unit with relaxed flags; the old CLI `src/main.c` is no longer built.
 - `implant/` Windows `main.c`, DLL `BUILD_DLL`, `DllMain`+**`ServiceMain`**, `payload_main`, `_popen`, config **`.env`/`config.dat`** (dossier DLL puis `%APPDATA%`, le loader copie dans WebCache), agent `agent-PID`. 
 - `loader/` squelette **cassé** ; vrai loader `implant/src/main.c`. `common/`, `c2/`, `build/` vides. `implant/Makefile` **déprécié no-op**. 
 - `fivenine` persistance ; `keylog`, `config`, `injection`, `whiterose` (syscalls directs Phase 1) ; `mrrobot/elliot/privsec/darkarmy/...` vides. `LICENSE` vide.
@@ -49,8 +49,8 @@ Manuel équivalent : `x86_64-w64-mingw32-gcc ... -DFS_C2_HOST='"IP"' -DFS_C2_POR
 
 ## Opérateur
 ```text
-LIST
-TASK agent-XXXX whoami ; RESULT agent-XXXX        # ~5s
+make -C controller && ./controller/fsociety-controller   # GTK3 GUI
+# Refresh agents -> click an agent -> type a command -> SEND -> result appears
 ```
 PowerShell VM (admin) : `.\fsociety.exe` → persist + injection.
 Cleanup : `.\fsociety.exe --svc-unpersist` (admin), puis snapshot, `sc`, registre, `config.dat`, `WebCache\svchost.*`, quarantaine.

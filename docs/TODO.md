@@ -63,6 +63,11 @@
     `ntdll` (`wr_sys_resolve_gadget`), avec fallback kernel32.
   `make check` vert ; `0F 05` absent de `.text`. **Validé en VM** (persistance +
   agent OK, plus de flag statique constaté).
+- **Controller GTK3 (PR #23)** — GTK3 operator GUI (`controller/src/ui.c`):
+  agent selection, send a task with **automatic result follow-up** (background
+  `RESULT` poll, no manual `RESULT`), `[no output]` placeholder for empty
+  results, UTF-8 sanitization of Windows output. The old CLI `main.c` is no
+  longer built. Host/port from env, no hard-coded IP.
 
 ## Reste à faire / en cours
 
@@ -80,6 +85,19 @@ et la Phase 5 (obfuscation statique) sont faites.
 `QuickScan` ne détecte rien et `Get-MpThreatDetection` est vide (plus de flag
 statique). Détail et limites : `docs/t6-antivirus.md`. Le re-upload VirusTotal
 comparatif reste optionnel. Pas de `no detection` garanti.
+
+### #29 — KEYLOG returns empty (LL hook not capturing)
+The agent replies with an empty `RESULT` in <1s instead of capturing for 10s;
+the `WH_KEYBOARD_LL` hook in the SYSTEM-injected context likely does not see the
+interactive session. Investigate and fix on the implant side (issue #29).
+
+### #28 — Automated lab tests with Ansible + Chocolatey
+Replace manual VM setup/testing with Ansible (WinRM) + Chocolatey provisioning,
+and wire the host-side test scripts into a playbook (issue #28).
+
+### #30 — C2 transport TCP -> HTTP
+Move `BEACON`/`TASK`/`RESULT`/`LIST` from raw TCP to HTTP(S) for traffic blending
+and firewall/EDR evasion; compose with the XOR traffic obfuscation in #26 (issue #30).
 
 ## Vérification (faite sur la VM)
 - ✅ Redéployer `fsociety.exe` + `fsociety.enc`, lancer `.\fsociety.exe` **en
