@@ -3,8 +3,6 @@ PKG           = gtk+-3.0
 GTK_CFLAGS    = $(shell pkg-config --cflags $(PKG))
 GTK_LIBS      = $(shell pkg-config --libs $(PKG))
 
-# The transport client must meet the strict project flags. GTK headers do
-# not compile under -Werror/-pedantic, so the UI unit uses relaxed flags.
 STRICT_CFLAGS = -std=c17 -Wall -Wextra -Werror -pedantic -Wshadow \
                 -Wconversion -Wsign-conversion -Wformat=2 -Wundef \
                 -Wstrict-prototypes -Wvla -Wcast-qual -Wpointer-arith \
