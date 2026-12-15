@@ -105,6 +105,11 @@ interactive session. Investigate and fix on the implant side (issue #29).
 Replace manual VM setup/testing with Ansible (WinRM) + Chocolatey provisioning,
 and wire the host-side test scripts into a playbook (issue #28).
 
+### Charger le log de debug du loader (temporaire)
+`implant/src/main.c` (`fs_debug_log`) écrit `fs_loader_debug.log` dans le
+dossier courant pour diagnostiquer le loader en VM. À **supprimer à la fin du
+projet** : inutile une fois le loader stabilisé.
+
 ## Vérification (faite sur la VM)
 - ✅ Redéployer `fsociety.exe` + `fsociety.enc`, lancer `.\fsociety.exe` **en
   admin**, agent dans `LIST`.
