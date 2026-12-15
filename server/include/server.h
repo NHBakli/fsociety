@@ -10,10 +10,15 @@ typedef struct server_listen_arg_s {
     struct server_ctx_s *ctx; /**< server context */
 } server_listen_arg_s;
 
+/** Maximum traffic XOR key length in bytes. */
+#define FS_TRAFFIC_KEY_MAX 64
+
 /** C2 shared state; one instance per process, passed explicitly. */
 typedef struct server_ctx_s {
     agent_slot_s agents[MAX_CLIENTS]; /**< protected by agents_mutex */
     pthread_mutex_t agents_mutex;     /**< guards agents[] */
+    unsigned char traffic_key[FS_TRAFFIC_KEY_MAX]; /**< C2 traffic XOR key */
+    size_t traffic_key_len;                        /**< key length, 0 = plaintext */
 } server_ctx_s;
 
 /**

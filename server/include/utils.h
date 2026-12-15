@@ -7,10 +7,12 @@
 
 struct server_ctx_s;
 
-/** Default agent listen port. */
-#define PORT_AGENTS 4444
-/** Default operator listen port. */
-#define PORT_CONTROLER 5555
+/** Default agent HTTP listen port. */
+#define PORT_AGENTS 8080
+/** Default operator HTTP listen port. */
+#define PORT_CONTROLER 8081
+/** Internal server->agent command causing a clean reconnect. */
+#define SERVER_RECONNECT "RECONNECT"
 /** Maximum simultaneous agent slots. */
 #define MAX_CLIENTS 10
 /** Disconnect an agent that has not beaconed for this many seconds. */
@@ -35,8 +37,8 @@ typedef struct agent_slot_s {
     int has_task;                /**< non-zero when task is pending */
     char result[RESULT_MAX];     /**< last unread result */
     int has_result;              /**< non-zero when result is unread */
-    int socket_fd;               /**< connected socket or -1 */
-    bool is_connected;           /**< non-zero while agent socket is live */
+    int wants_reconnect;         /**< non-zero when the C2 asked to reconnect */
+    bool is_connected;           /**< non-zero while the agent is beaconing */
     time_t last_beacon;          /**< last beacon timestamp (0 when never) */
 } agent_slot_s;
 
@@ -58,11 +60,10 @@ int agent_find(struct server_ctx_s *ctx, const char *agent_id);
  *
  * @param[in,out] ctx server context (non-NULL).
  * @param[in] agent_id agent identifier (non-NULL, non-empty).
- * @param[in] socket_fd live agent socket.
  * @return slot index, or -1 when full/invalid.
  * @note caller must hold ctx->agents_mutex.
  */
-int agent_register(struct server_ctx_s *ctx, const char *agent_id, int socket_fd);
+int agent_register(struct server_ctx_s *ctx, const char *agent_id);
 
 /**
  * @brief Mark an agent disconnected without dropping pending state.

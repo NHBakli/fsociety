@@ -4,23 +4,15 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/socket.h>
-#include <sys/time.h>
-#include <sys/types.h>
-#include <unistd.h>
 
 #include "client.h"
 
-/** Maximum C2 response size, including the terminating NUL. */
-#define GUI_RESPONSE_MAX 65536U
 /** Agent identifier length, matching the server slot size. */
 #define UI_AGENT_ID_MAX 64U
 /** Maximum length of a single operator command. */
 #define UI_CMD_MAX 512U
 /** Delay between two result polls while a task is outstanding. */
 #define UI_POLL_INTERVAL_MS 500U
-/** Receive timeout bounding a single request to the C2. */
-#define UI_RECV_TIMEOUT_SEC 2U
 
 /*
  * GTK callbacks and the poll worker thread carry no context parameter, so a
@@ -41,47 +33,10 @@ typedef struct poll_arg_s {
     gint generation;
 } poll_arg_s;
 
-/* Connect to the C2, send one command, and read the reply until the server
- * closes the connection. The caller owns the returned buffer. */
+/* Send one C2 command and return the response body. The caller frees it. */
 static char *gui_request(const char *cmd)
 {
-    int sock = connect_to_server();
-    if (sock < 0) {
-        return NULL;
-    }
-
-    struct timeval timeout = {UI_RECV_TIMEOUT_SEC, 0};
-    (void)setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
-
-    const size_t len = strlen(cmd);
-    size_t sent = 0U;
-    while (sent < len) {
-        const ssize_t n = send(sock, cmd + sent, len - sent, 0);
-        if (n <= 0) {
-            close(sock);
-            return NULL;
-        }
-        sent += (size_t)n;
-    }
-
-    char *buf = calloc(GUI_RESPONSE_MAX, 1U);
-    if (buf == NULL) {
-        close(sock);
-        return NULL;
-    }
-
-    size_t used = 0U;
-    while (used + 1U < GUI_RESPONSE_MAX) {
-        const ssize_t n = recv(sock, buf + used, GUI_RESPONSE_MAX - used - 1U, 0);
-        if (n <= 0) {
-            break;
-        }
-        used += (size_t)n;
-        buf[used] = '\0';
-    }
-
-    close(sock);
-    return buf;
+    return http_command(cmd);
 }
 
 /* Strip carriage returns and repair invalid UTF-8 so the text can be

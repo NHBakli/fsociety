@@ -1,10 +1,15 @@
+#include <stdio.h>
 #include <stdlib.h>
 
 #include "logger.h"
 #include "server.h"
 
 int main(void) {
-    log_info("fsociety-server starting (agents 4444, operators 5555)");
+    char msg[64] = {0};
+    (void)snprintf(msg, sizeof(msg),
+                   "fsociety-server starting (HTTP agents %d, operators %d)",
+                   PORT_AGENTS, PORT_CONTROLER);
+    log_info(msg);
 
     server_ctx_s *ctx = server_ctx_create();
     if (ctx == NULL) {

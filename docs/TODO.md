@@ -68,6 +68,16 @@
   `RESULT` poll, no manual `RESULT`), `[no output]` placeholder for empty
   results, UTF-8 sanitization of Windows output. The old CLI `main.c` is no
   longer built. Host/port from env, no hard-coded IP.
+- **XOR traffic encryption (#26)** — C2 traffic (both channels) XOR-encrypted
+  with a shared key `FS_TRAFFIC_KEY` (`.env` at build → implant, obfuscated
+  `0x5A`; `FS_TRAFFIC_KEY` env var at runtime → server + controller). Opt-in:
+  empty key = plaintext. Removed the hard-coded `"fsociety"` key.
+  `sim_agent.py` + `c2_restart_test.py` support the key.
+- **HTTP transport (#30)** — C2 traffic moved from raw TCP to **HTTP**: the
+  server exposes **HTTP 8080 (agents)** + **8081 (operators)** with a minimal
+  hand-rolled parser (`common/http.c`); the implant uses **WinHTTP** polling
+  (`POST /beacon`, `POST /result`); the controller is an HTTP client. XOR now
+  encrypts the **HTTP body**. `sim_agent.py` + `c2_restart_test.py` updated.
 
 ## Reste à faire / en cours
 
@@ -95,9 +105,10 @@ interactive session. Investigate and fix on the implant side (issue #29).
 Replace manual VM setup/testing with Ansible (WinRM) + Chocolatey provisioning,
 and wire the host-side test scripts into a playbook (issue #28).
 
-### #30 — C2 transport TCP -> HTTP
-Move `BEACON`/`TASK`/`RESULT`/`LIST` from raw TCP to HTTP(S) for traffic blending
-and firewall/EDR evasion; compose with the XOR traffic obfuscation in #26 (issue #30).
+### Charger le log de debug du loader (temporaire)
+`implant/src/main.c` (`fs_debug_log`) écrit `fs_loader_debug.log` dans le
+dossier courant pour diagnostiquer le loader en VM. À **supprimer à la fin du
+projet** : inutile une fois le loader stabilisé.
 
 ## Vérification (faite sur la VM)
 - ✅ Redéployer `fsociety.exe` + `fsociety.enc`, lancer `.\fsociety.exe` **en

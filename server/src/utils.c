@@ -30,7 +30,7 @@ int agent_find(struct server_ctx_s *ctx, const char *agent_id) {
     return -1;
 }
 
-int agent_register(struct server_ctx_s *ctx, const char *agent_id, int socket_fd) {
+int agent_register(struct server_ctx_s *ctx, const char *agent_id) {
     if (ctx == NULL || agent_id == NULL || agent_id[0] == '\0') {
         return -1;
     }
@@ -61,7 +61,6 @@ int agent_register(struct server_ctx_s *ctx, const char *agent_id, int socket_fd
     agent_slot_s *slot = &ctx->agents[idx];
     if (slot->agent_id[0] == '\0' || strcmp(slot->agent_id, agent_id) != 0) {
         memset(slot, 0, sizeof(*slot));
-        slot->socket_fd = -1;
     }
 
     const int written = snprintf(slot->agent_id, sizeof(slot->agent_id), "%s", agent_id);
@@ -69,7 +68,6 @@ int agent_register(struct server_ctx_s *ctx, const char *agent_id, int socket_fd
         return -1;
     }
 
-    slot->socket_fd = socket_fd;
     slot->is_connected = true;
     slot->last_beacon = time(NULL);
     return idx;
@@ -86,7 +84,6 @@ void agent_disconnect(struct server_ctx_s *ctx, const char *agent_id) {
     }
 
     ctx->agents[idx].is_connected = false;
-    ctx->agents[idx].socket_fd = -1;
 }
 
 bool send_all(int socket_fd, const char *data, size_t length) {

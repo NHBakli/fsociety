@@ -1,26 +1,19 @@
 #ifndef CONTROLLER_H
 #define CONTROLLER_H
 
+#include "http.h"
 #include "server.h"
 
-/** Internal server->agent command causing a clean reconnect. */
-#define SERVER_RECONNECT "RECONNECT"
-
 /**
- * @brief Inject a task from an operator connection.
+ * @brief Dispatch an operator HTTP request and fill the response body.
  *
  * @param[in,out] ctx server context (non-NULL).
- * @param[in] ctrl_sock operator socket.
- * @param[in] buf received operator message (non-NULL).
+ * @param[in] req parsed HTTP request (non-NULL).
+ * @param[out] resp response body buffer (non-NULL).
+ * @param[in] resp_cap response body size.
+ * @param[out] resp_len response body length (plaintext).
  */
-void handle_task_injection(server_ctx_s *ctx, int ctrl_sock, const char *buf);
-
-/**
- * @brief Operator listener thread.
- *
- * @param[in] arg `server_listen_arg` (non-NULL).
- * @return NULL.
- */
-void *listen_controler(void *arg);
+void controller_dispatch(server_ctx_s *ctx, const http_request_s *req,
+                         char *resp, size_t resp_cap, size_t *resp_len);
 
 #endif /* CONTROLLER_H */
