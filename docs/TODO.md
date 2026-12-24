@@ -1,6 +1,6 @@
 # TODO — fsociety (étapes restantes)
 
-> État au 14 déc 2026. Reprendre ici. Chaque entrée référence un ticket, au
+> État au 22 déc 2026. Reprendre ici. Chaque entrée référence un ticket, au
 > format `/* TODO(#N): ... */` dans le code.
 
 ## Fait (récapitulatif)
@@ -96,10 +96,29 @@ et la Phase 5 (obfuscation statique) sont faites.
 statique). Détail et limites : `docs/t6-antivirus.md`. Le re-upload VirusTotal
 comparatif reste optionnel. Pas de `no detection` garanti.
 
-### #29 — KEYLOG returns empty (LL hook not capturing)
-The agent replies with an empty `RESULT` in <1s instead of capturing for 10s;
-the `WH_KEYBOARD_LL` hook in the SYSTEM-injected context likely does not see the
-interactive session. Investigate and fix on the implant side (issue #29).
+### #29 — Résolu : KEYLOG non-bloquant (start/poll/stop)
+Le hook `WH_KEYBOARD_LL` ne capturait rien en injection réfléchie : le hook est
+délivré **au thread qui l'installe**, donc l'ancienne boucle `PeekMessage`/`Sleep`
+sur le thread beacon ne recevait jamais les notifications. Le keylog Windows est
+refait en mode **non-bloquant** (approche d'un C2 de référence adaptée en C17) :
+- `KEYLOG` démarre la capture (thread dédié + boucle `GetMessage`) ou **vide le
+  buffer** si déjà actif ; `KEYLOGSTOP` arrête et renvoie tout.
+- Mapping **`ToUnicodeEx` + `GetKeyboardLayout`** (shift, accents, dead keys) +
+  table fallback (F1–F12, flèches, symboles, OEM, pavé numérique), filtre des
+  modificateurs seuls.
+- **Contexte fenêtre** : `[HH:MM:SS] Window: titre [proc.exe]` à chaque
+  changement de fenêtre (titre + nom de process via `QueryFullProcessImageNameA`).
+- Buffer borné + mutex (exception §11) ; APIs résolues hors IAT.
+- Détection de session (`ProcessIdToSessionId` + `WTSGetActiveConsoleSessionId`,
+  toutes deux dans **kernel32**) : l'agent SYSTEM (session 0) renvoie un message
+  clair au lieu d'un `RESULT` vide.
+L'approche « injection cross-session » reste **abandonnée** (flaggée
+`Behavior:Win32/DefenseEvasion.A!ml`, T1055). `make check` vert. **Validé en VM** :
+au lancement en admin, deux agents remontent (svchost **SYSTEM session 0** +
+navigateur **user session 1**) ; la détection de session distingue l'agent
+interactif (capture) de l'agent SYSTEM (message clair). Le flag
+`DefenseEvasion.A!ml` observé au lancement est **comportemental** (injection
+T1055), non déterministe et sans lien avec le keylog.
 
 ### #28 — Automated lab tests with Ansible + Chocolatey
 Replace manual VM setup/testing with Ansible (WinRM) + Chocolatey provisioning,
@@ -121,6 +140,9 @@ projet** : inutile une fois le loader stabilisé.
 - ✅ `.\fsociety.exe --svc-unpersist` (admin) → restauration complète (T5).
 - ✅ `Start-MpScan` (QuickScan) + `Get-MpThreatDetection` → aucune détection
   après Phase 5 (`docs/t6-antivirus.md`). Re-upload VirusTotal : optionnel.
+- ✅ KEYLOG non-bloquant (`KEYLOG` démarre/vide, `KEYLOGSTOP` arrête) : 2 agents
+  au lancement (svchost **SYSTEM session 0** + navigateur **user session 1**) ;
+  l'agent interactif capture, l'agent SYSTEM renvoie le message clair.
 
 ## Rappels
 - `make check` avant de déclarer une tâche terminée (voir `AGENTS.md`).

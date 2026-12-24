@@ -290,6 +290,11 @@ static GtkWidget *build_right_panel(void)
     g_signal_connect(btn_keylog, "clicked", G_CALLBACK(on_quick_task),
                      (gpointer)"KEYLOG");
 
+    GtkWidget *btn_keylog_stop = gtk_button_new_with_label("KEYLOG STOP");
+    gtk_box_pack_start(GTK_BOX(cmd_box), btn_keylog_stop, FALSE, FALSE, 0);
+    g_signal_connect(btn_keylog_stop, "clicked", G_CALLBACK(on_quick_task),
+                     (gpointer)"KEYLOGSTOP");
+
     GtkWidget *btn_credscan = gtk_button_new_with_label("CREDSCAN");
     gtk_box_pack_start(GTK_BOX(cmd_box), btn_credscan, FALSE, FALSE, 0);
     g_signal_connect(btn_credscan, "clicked", G_CALLBACK(on_quick_task),

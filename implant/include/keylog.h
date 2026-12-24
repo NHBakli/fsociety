@@ -1,19 +1,49 @@
 #ifndef KEYLOG_H
 #define KEYLOG_H
 
-#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
 
 /**
- * @brief Capture keyboard input for a given duration.
+ * @brief Start keyboard capture in the background (non-blocking).
  *
- * The function installs a low-level keyboard hook, runs the message loop for
- * @p duration_seconds, then removes the hook.
+ * Installs a low-level keyboard hook on a dedicated thread and returns
+ * immediately. Calling again while capture is running has no effect.
  *
- * @param[in] duration_seconds Capture duration in seconds (> 0).
- *
- * @return Internal NUL-terminated buffer, or a static error message. The
- *         pointer remains valid until the next call.
+ * @return A NUL-terminated status message owned by the module: the operator
+ *         confirmation on success, or a static message describing why capture
+ *         could not start (no interactive session, hook or thread failure).
  */
-const char *keylog_start(uint32_t duration_seconds);
+const char *keylog_start(void);
+
+/**
+ * @brief Drain the keystrokes captured so far without stopping the hook.
+ *
+ * @param[out] out      Buffer receiving the captured text (non-NULL).
+ * @param[in]  out_len  Size of @p out in bytes (> 0).
+ *
+ * @return Number of bytes written to @p out, excluding the NUL terminator.
+ */
+size_t keylog_get(char *out, size_t out_len);
+
+/**
+ * @brief Stop capture and drain the remaining keystrokes.
+ *
+ * Removes the hook, waits for the capture thread to exit, then copies the
+ * accumulated text into @p out.
+ *
+ * @param[out] out      Buffer receiving the captured text (non-NULL).
+ * @param[in]  out_len  Size of @p out in bytes (> 0).
+ *
+ * @return Number of bytes written to @p out, excluding the NUL terminator.
+ */
+size_t keylog_stop(char *out, size_t out_len);
+
+/**
+ * @brief Tell whether keyboard capture is currently running.
+ *
+ * @return true when the hook is installed and capturing, false otherwise.
+ */
+bool keylog_is_active(void);
 
 #endif /* KEYLOG_H */
