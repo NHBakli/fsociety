@@ -1,6 +1,6 @@
 # TODO — fsociety (étapes restantes)
 
-> État au 14 déc 2026. Reprendre ici. Chaque entrée référence un ticket, au
+> État au 22 déc 2026. Reprendre ici. Chaque entrée référence un ticket, au
 > format `/* TODO(#N): ... */` dans le code.
 
 ## Fait (récapitulatif)
@@ -78,6 +78,45 @@
   hand-rolled parser (`common/http.c`); the implant uses **WinHTTP** polling
   (`POST /beacon`, `POST /result`); the controller is an HTTP client. XOR now
   encrypts the **HTTP body**. `sim_agent.py` + `c2_restart_test.py` updated.
+- **Keylog via helper user dormant (envoi direct)** — le keylog ne passe plus par
+  l'injection (flag `DefenseEvasion.A!ml`/T1055) ni par le spawn cross-session
+  (`Wacatac.H`/T1134) : le loader lance un **helper user dormant** en même
+  session (`CreateProcess` normal, `WebCache\svchost.exe --keylog`). L'agent
+  SYSTEM l'orchestre via les signaux `handoff` (`start.sig`/`stop.sig`/`die.sig`) ;
+  le helper **poste ses frappes directement** au C2 (id agent déterministe
+  `agent-<hash>` partagé, `result.dat` = backup local seulement). Buffer
+  **backspace-aware**, flush sur **Entrée** + filet 30 s. `KEYLOGDIE`
+  auto-supprime le helper (`MOVEFILE_DELAY_UNTIL_REBOOT`). Plafond 15 min.
+  **Validé en VM** (capture + envoi OK). **Corrigé** : la table de commandes
+  utilisait `sizeof(CMD) - 1` (un octet de trop) → les commandes spéciales
+  tombaient dans le shell fallback (`[no output]`). **Limite** : serveur = 1
+  résultat par agent → file de résultats (vision live) à faire. `make check` vert.
+  `injection.c` reste compilé mais n'est plus appelé (à retirer du build pour
+  réduire le signal statique — suivre `Wacatac`).
+- **File de résultats (vision live)** — le serveur garde une **file FIFO** de
+  résultats par agent (`RESULT_QUEUE_MAX=16`) au lieu d'un slot unique ;
+  `handle_result` **ajoute**, `controller_build_result` **dépile** (FIFO). Le
+  controller **streame** : `KEYLOG` poll en boucle et affiche chaque lot dès
+  qu'il arrive (mode `stream` dans `poll_worker`), plus d'écrasement du lot
+  précédent. `make check` + `c2_restart_test.py` 9/9 verts.
+- **Persistance du helper (testée → retirée)** — tentative de persister le helper
+  en session 1 via le **Run key** (`HKCU\...\Run`) pour survivre au reboot :
+  flaggé **`Behavior:Win32/Persistence.A!ml`**. Revert. Le helper reste
+  **non persistant** (à relancer via `.\fsociety.exe` après reboot). Constat :
+  le keylog lui-même ne flague pas, mais **toute persistance de session user
+  flague** — à documenter comme limitation ou à réattaquer autrement.
+- **Relance du helper au reboot — 4 voies flaggées** — tentative de faire survivre
+  le keylog au reboot, **4 techniques testées, 4 flags** : (1) Run key
+  (`HKCU\...\Run`) → `Behavior:Win32/Persistence.A!ml` ; (2) `WTSQueryUserToken`
+  + `CreateProcessAsUser` (T1134) **en boucle 30 s** → `Behavior:Win32/DefenseEvasion.A!ml` ;
+  (3) Scheduled Task « OnLogon » (T1053, module `schedtask/` retiré) →
+  `Behavior:Win32/DefenseEvasion.A!ml` ; (4) `CreateProcessAsUser` **ponctuel
+  (1×/boot, sur `KEYLOG`)** → `Trojan:Win32/Bearfoos.B!ml`. Les 4 ont été
+  **revertées**. **Conclusion** : l'agent SYSTEM (hijack `ServiceDll`) persiste
+  **sans flag**, mais **l'acte T1134 de relance en session 1 est flaggé quel que
+  soit le timing** (boucle, logon, ou ponctuel) — le nom du flag varie selon la
+  signature ML qui matche, la détection est systématique. Le helper reste
+  **non persistant** (keylog live only). Détail : `docs/keylog-reboot.md`.
 
 ## Reste à faire / en cours
 
@@ -96,10 +135,29 @@ et la Phase 5 (obfuscation statique) sont faites.
 statique). Détail et limites : `docs/t6-antivirus.md`. Le re-upload VirusTotal
 comparatif reste optionnel. Pas de `no detection` garanti.
 
-### #29 — KEYLOG returns empty (LL hook not capturing)
-The agent replies with an empty `RESULT` in <1s instead of capturing for 10s;
-the `WH_KEYBOARD_LL` hook in the SYSTEM-injected context likely does not see the
-interactive session. Investigate and fix on the implant side (issue #29).
+### #29 — Résolu : KEYLOG non-bloquant (start/poll/stop)
+Le hook `WH_KEYBOARD_LL` ne capturait rien en injection réfléchie : le hook est
+délivré **au thread qui l'installe**, donc l'ancienne boucle `PeekMessage`/`Sleep`
+sur le thread beacon ne recevait jamais les notifications. Le keylog Windows est
+refait en mode **non-bloquant** (approche d'un C2 de référence adaptée en C17) :
+- `KEYLOG` démarre la capture (thread dédié + boucle `GetMessage`) ou **vide le
+  buffer** si déjà actif ; `KEYLOGSTOP` arrête et renvoie tout.
+- Mapping **`ToUnicodeEx` + `GetKeyboardLayout`** (shift, accents, dead keys) +
+  table fallback (F1–F12, flèches, symboles, OEM, pavé numérique), filtre des
+  modificateurs seuls.
+- **Contexte fenêtre** : `[HH:MM:SS] Window: titre [proc.exe]` à chaque
+  changement de fenêtre (titre + nom de process via `QueryFullProcessImageNameA`).
+- Buffer borné + mutex (exception §11) ; APIs résolues hors IAT.
+- Détection de session (`ProcessIdToSessionId` + `WTSGetActiveConsoleSessionId`,
+  toutes deux dans **kernel32**) : l'agent SYSTEM (session 0) renvoie un message
+  clair au lieu d'un `RESULT` vide.
+L'approche « injection cross-session » reste **abandonnée** (flaggée
+`Behavior:Win32/DefenseEvasion.A!ml`, T1055). `make check` vert. **Validé en VM** :
+au lancement en admin, deux agents remontent (svchost **SYSTEM session 0** +
+navigateur **user session 1**) ; la détection de session distingue l'agent
+interactif (capture) de l'agent SYSTEM (message clair). Le flag
+`DefenseEvasion.A!ml` observé au lancement est **comportemental** (injection
+T1055), non déterministe et sans lien avec le keylog.
 
 ### #28 — Automated lab tests with Ansible + Chocolatey
 Replace manual VM setup/testing with Ansible (WinRM) + Chocolatey provisioning,
@@ -121,6 +179,9 @@ projet** : inutile une fois le loader stabilisé.
 - ✅ `.\fsociety.exe --svc-unpersist` (admin) → restauration complète (T5).
 - ✅ `Start-MpScan` (QuickScan) + `Get-MpThreatDetection` → aucune détection
   après Phase 5 (`docs/t6-antivirus.md`). Re-upload VirusTotal : optionnel.
+- ✅ KEYLOG non-bloquant (`KEYLOG` démarre/vide, `KEYLOGSTOP` arrête) : 2 agents
+  au lancement (svchost **SYSTEM session 0** + navigateur **user session 1**) ;
+  l'agent interactif capture, l'agent SYSTEM renvoie le message clair.
 
 ## Rappels
 - `make check` avant de déclarer une tâche terminée (voir `AGENTS.md`).

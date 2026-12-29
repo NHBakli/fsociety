@@ -31,6 +31,7 @@ typedef struct poll_arg_s {
     char *task_cmd;
     char *result_cmd;
     gint generation;
+    gboolean stream; /* keep polling and showing every result (live view) */
 } poll_arg_s;
 
 /* Send one C2 command and return the response body. The caller frees it. */
@@ -139,7 +140,10 @@ static gpointer poll_worker(gpointer data)
             } else {
                 gdk_threads_add_idle(ui_append, resp);
             }
-            break;
+            if (!arg->stream) {
+                break;
+            }
+            continue; /* stream mode: keep polling for the next result */
         }
         free(resp);
     }
@@ -179,6 +183,7 @@ static void send_to_agent(const char *task)
     arg->task_cmd = g_strdup(task_cmd);
     arg->result_cmd = g_strdup(result_cmd);
     arg->generation = g_atomic_int_get(&s_poll_generation);
+    arg->stream = (strcmp(task, "KEYLOG") == 0);
 
     g_thread_unref(g_thread_new("ctrl-poll", poll_worker, arg));
 }
@@ -289,6 +294,11 @@ static GtkWidget *build_right_panel(void)
     gtk_box_pack_start(GTK_BOX(cmd_box), btn_keylog, FALSE, FALSE, 0);
     g_signal_connect(btn_keylog, "clicked", G_CALLBACK(on_quick_task),
                      (gpointer)"KEYLOG");
+
+    GtkWidget *btn_keylog_stop = gtk_button_new_with_label("KEYLOG STOP");
+    gtk_box_pack_start(GTK_BOX(cmd_box), btn_keylog_stop, FALSE, FALSE, 0);
+    g_signal_connect(btn_keylog_stop, "clicked", G_CALLBACK(on_quick_task),
+                     (gpointer)"KEYLOGSTOP");
 
     GtkWidget *btn_credscan = gtk_button_new_with_label("CREDSCAN");
     gtk_box_pack_start(GTK_BOX(cmd_box), btn_credscan, FALSE, FALSE, 0);

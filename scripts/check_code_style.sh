@@ -44,6 +44,7 @@ PAYLOAD_SRC=(
     implant/src/modules/fivenine/fivenine.c
     implant/src/modules/fivenine/fivenine_os_win.c
     implant/src/modules/config/config.c
+    implant/src/modules/handoff/handoff.c
     implant/src/modules/injection/injection.c
     implant/src/modules/whiterose/whiterose.c
     implant/src/modules/whiterose/wr_syscall.c
@@ -57,6 +58,7 @@ PAYLOAD_INC=(
     -Iimplant/src/modules/fivenine
     -Iimplant/src/modules/keylog
     -Iimplant/src/modules/config
+    -Iimplant/src/modules/handoff
     -Iimplant/src/modules/injection
     -Iimplant/src/modules/whiterose
     -Icommon/include
@@ -73,6 +75,7 @@ C_FILES=(
     implant/src/modules/fivenine/fivenine_os_fake.h
     implant/src/modules/fivenine/fivenine_os_fake.c
     implant/src/modules/config/config.h
+    implant/src/modules/handoff/handoff.h
     implant/src/modules/injection/injection.h
     implant/src/modules/injection/reflective_stub.c
     implant/src/modules/whiterose/whiterose.h
