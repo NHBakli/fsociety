@@ -45,7 +45,7 @@ static void controller_build_result(server_ctx_s *ctx, const char *agent_id,
                                     char *resp, size_t resp_cap, size_t *resp_len) {
     pthread_mutex_lock(&ctx->agents_mutex);
     const int idx = agent_find(ctx, agent_id);
-    if (idx < 0 || !ctx->agents[idx].has_result) {
+    if (idx < 0 || ctx->agents[idx].result_count == 0) {
         pthread_mutex_unlock(&ctx->agents_mutex);
         (void)snprintf(resp, resp_cap, "%s", "NONE");
         *resp_len = strlen(resp);
@@ -53,9 +53,9 @@ static void controller_build_result(server_ctx_s *ctx, const char *agent_id,
     }
 
     agent_slot_s *slot = &ctx->agents[idx];
-    (void)snprintf(resp, resp_cap, "%s", slot->result);
-    memset(slot->result, 0, sizeof(slot->result));
-    slot->has_result = 0;
+    (void)snprintf(resp, resp_cap, "%s", slot->results[slot->result_head]);
+    slot->result_head = (slot->result_head + 1) % RESULT_QUEUE_MAX;
+    slot->result_count--;
     *resp_len = strlen(resp);
     pthread_mutex_unlock(&ctx->agents_mutex);
 }

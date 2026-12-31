@@ -46,6 +46,7 @@ SRC=(
     implant/src/modules/fivenine/fivenine.c
     implant/src/modules/fivenine/fivenine_os_win.c
     implant/src/modules/config/config.c
+    implant/src/modules/handoff/handoff.c
     implant/src/modules/injection/injection.c
     implant/src/modules/whiterose/whiterose.c
     implant/src/modules/whiterose/wr_syscall.c
@@ -59,6 +60,7 @@ INC=(
     -Iimplant/src/modules/fivenine
     -Iimplant/src/modules/keylog
     -Iimplant/src/modules/config
+    -Iimplant/src/modules/handoff
     -Iimplant/src/modules/injection
     -Iimplant/src/modules/whiterose
     -Icommon/include

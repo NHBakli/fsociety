@@ -44,3 +44,6 @@ implant/fsociety-implant.bak
 # Python cache
 __pycache__/
 *.pyc
+
+# Throwaway VM diagnostic harness (contains the lab C2 IP)
+/lab/keylog-diag/

@@ -55,8 +55,15 @@ int handle_result(server_ctx_s *ctx, const char *agent_id, const char *result,
     }
 
     agent_slot_s *slot = &ctx->agents[idx];
-    (void)snprintf(slot->result, sizeof(slot->result), "%s", result);
-    slot->has_result = 1;
+    if (slot->result_count < RESULT_QUEUE_MAX) {
+        const int write = (slot->result_head + slot->result_count) % RESULT_QUEUE_MAX;
+        (void)snprintf(slot->results[write], RESULT_MAX, "%s", result);
+        slot->result_count++;
+    } else {
+        /* Queue full: drop the oldest result so the most recent one survives. */
+        (void)snprintf(slot->results[slot->result_head], RESULT_MAX, "%s", result);
+        slot->result_head = (slot->result_head + 1) % RESULT_QUEUE_MAX;
+    }
     (void)snprintf(resp, resp_cap, "%s", "OK");
     *resp_len = strlen(resp);
     pthread_mutex_unlock(&ctx->agents_mutex);

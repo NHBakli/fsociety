@@ -41,4 +41,20 @@ DWORD injection_target_select(void);
  */
 injection_status_e injection_reflective(DWORD pid, const BYTE *dll, size_t dll_size);
 
+/**
+ * @brief Return the id of the active console session.
+ *
+ * @return The active console session id, or 0xFFFFFFFF when no session is
+ *         active or the terminal-services API is unavailable.
+ */
+DWORD injection_active_session(void);
+
+/**
+ * @brief Tell whether the calling process runs in the active console session.
+ *
+ * @return true when the process is on the active console session, false
+ *         otherwise (including when the session API is unavailable).
+ */
+bool injection_is_active_session(void);
+
 #endif /* INJECTION_H */

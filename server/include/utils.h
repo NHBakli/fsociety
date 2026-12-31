@@ -23,6 +23,8 @@ struct server_ctx_s;
 #define TASK_MAX 1024
 /** Maximum stored result length including NUL. */
 #define RESULT_MAX 4096
+/** Maximum queued results kept per agent (FIFO). */
+#define RESULT_QUEUE_MAX 16
 /** Maximum receive buffer size. */
 #define RECV_MAX 2048
 /** Maximum outgoing LIST buffer size. */
@@ -35,8 +37,9 @@ typedef struct agent_slot_s {
     char agent_id[AGENT_ID_MAX]; /**< agent identifier, empty when unused */
     char task[TASK_MAX];         /**< pending task, not cleared on disconnect */
     int has_task;                /**< non-zero when task is pending */
-    char result[RESULT_MAX];     /**< last unread result */
-    int has_result;              /**< non-zero when result is unread */
+    char results[RESULT_QUEUE_MAX][RESULT_MAX]; /**< FIFO queue of unread results */
+    int result_head;                            /**< index of the next result to read */
+    int result_count;                           /**< number of queued results */
     int wants_reconnect;         /**< non-zero when the C2 asked to reconnect */
     bool is_connected;           /**< non-zero while the agent is beaconing */
     time_t last_beacon;          /**< last beacon timestamp (0 when never) */
